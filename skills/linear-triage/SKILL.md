@@ -1,6 +1,6 @@
 ---
 name: linear-triage
-description: Triage Linear issues the way Roberto works — read the ticket and everything linked to it, REPRODUCE the behaviour by running the real code on the reported version and on the default branch, post the findings as a comment on the ticket, set a priority with a reason, move a confirmed ticket from Triage to Backlog, and suggest (never set) who should be assigned. Use whenever the user asks to triage, reproduce, confirm, prioritise or "look into" a Linear ticket or a list of them (an identifier like GOOWOO-1234, a linear.app link, "the tickets in Triage"), or asks what priority a ticket deserves or who should own it — even if they never say "triage". For WordPress and WooCommerce plugins also read references/wordpress-plugin-harness.md before building a reproduction.
+description: Triage a Linear issue — read the ticket and everything linked to it, REPRODUCE the behaviour by running the real code on the reported version and on the default branch, post the findings as a comment on the ticket, set a priority with a reason, move a confirmed ticket from Triage to Backlog, and suggest (never set) who should be assigned. Use when the user asks to triage a Linear ticket or a list of them (an identifier like GOOWOO-1234, a linear.app link, "the tickets in Triage"), or asks for that same package in other words (reproduce a ticket and record the findings, a priority and an owner for it). Not for fixing or implementing a ticket, reviewing a PR, or only reading, summarising or answering a question about a ticket. For WordPress and WooCommerce plugins also read references/wordpress-plugin-harness.md before building a reproduction.
 ---
 
 # Linear triage
@@ -8,6 +8,8 @@ description: Triage Linear issues the way Roberto works — read the ticket and 
 A ticket leaves triage when someone could pick it up cold: it says whether the problem is real and on which versions, how to see it, where in the code it comes from, and how much it matters. Reading the code and agreeing with the reporter is not triage. The value is in **running it** and writing down what happened.
 
 Triage is not the fix. No branches, no PRs, no changes to the user's working tree.
+
+This applies when the ask is triage: a ticket that needs a verdict, a priority and an owner. If the user asks for one part only ("what priority would you give this?", "can you reproduce it?"), do that part, answer in your reply, and leave the ticket as it is unless they ask you to write to it.
 
 ## What you change on the ticket, and what you leave alone
 
