@@ -90,8 +90,8 @@ Only when the user asks.
 ## 6. Comments on the PR
 
 - **Never post, edit or resolve anything on a PR without the user's explicit OK.** Show the draft first, every time. "Not worth a comment" is a valid answer — then post nothing.
-- Shape: two paragraphs.
-  1. A personalised thank-you to `@username` that names what they did well (vary the wording between PRs).
+- Shape: a short opening, then the substance.
+  1. A minimal, personalised thanks to `@username` plus one line on how it was tested and what happened, for example "Thanks @x! Tested on a connected store: on `trunk` the description reached Merchant Center with the tags, and on this branch it arrives as plain text." Vary the wording between PRs. No paragraph of praise and no list of everything verified.
   2. The substance: what still needs to change and why, straight to the point.
 - Code examples are welcome. Every reference to a line gets a permalink pinned to a SHA: `https://github.com/O/R/blob/<sha>/path#L10-L12`.
 - No links to private trackers (Linear) in public PRs — reference PR numbers instead.
