@@ -95,6 +95,15 @@ Only when the user asks.
   2. The substance: what still needs to change and why, straight to the point.
 - Code examples are welcome. Every reference to a line gets a permalink pinned to a SHA: `https://github.com/O/R/blob/<sha>/path#L10-L12`.
 - No links to private trackers (Linear) in public PRs — reference PR numbers instead.
+- **BEFORE/AFTER screenshots go in with `--attach`.** `gh pr review` and `gh pr comment` (and `gh pr create`) upload images or video with `--attach <file>`, so there is no need for the browser or for the user to upload them by hand. Put a two-column table right after the opening line, before the substance, and reference the files in the body as markdown images; `gh` rewrites each reference to the uploaded URL and keeps the alt text written there. An attachment the body does not reference is appended at the end.
+  ```bash
+  # body.md, before.png and after.png in one folder; paths in a --body-file are relative to it
+  # | Before (`trunk`) | After (this branch) |
+  # |---|---|
+  # | ![what the before shot shows](./before.png) | ![what the after shot shows](./after.png) |
+  gh pr review N -R O/R --approve --body-file body.md --attach ./before.png --attach ./after.png
+  ```
+  Copy the screenshots next to the body file under simple names first (the user's files usually have spaces in the name). Read the review back afterwards (`gh api repos/O/R/pulls/N/reviews -q '.[-1].body'`) and check both images are `user-attachments` URLs inside the table. Seen working on gh 2.108.0; if `gh pr review --help` shows no `--attach`, ask the user to upload the images and give you the URLs.
 - Answering an "addressed?" reply that is complete: a short thanks, or nothing.
 
 ## 7. Bookkeeping
