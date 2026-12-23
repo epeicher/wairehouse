@@ -1,0 +1,352 @@
+diff --git c/apps/calculator/calculator.css w/apps/calculator/calculator.css
+new file mode 100644
+index 00000000..dab114d0
+--- /dev/null
++++ w/apps/calculator/calculator.css
+@@ -0,0 +1,37 @@
++.os-calc {
++	display: flex;
++	flex-direction: column;
++	gap: 12px;
++	block-size: 100%;
++	padding: 12px;
++	box-sizing: border-box;
++	outline: none;
++}
++
++.os-calc__screen {
++	display: flex;
++	flex-direction: column;
++	gap: 2px;
++	flex: none;
++}
++
++.os-calc__expression {
++	min-block-size: 1.4em;
++	overflow: hidden;
++	text-align: end;
++	text-overflow: ellipsis;
++	white-space: nowrap;
++	font-variant-numeric: tabular-nums;
++	color: var( --os-ui-fg-muted, #646970 );
++}
++
++.os-calc__keys {
++	--os-ui-key-font-size: 22px;
++	--os-ui-key-min-height: 44px;
++	flex: 1;
++	display: grid;
++	grid-template-columns: repeat( 4, 1fr );
++	grid-auto-rows: 1fr;
++	gap: 8px;
++	min-block-size: 0;
++}
+diff --git c/apps/calculator/calculator.os.php w/apps/calculator/calculator.os.php
+new file mode 100644
+index 00000000..db6ef45e
+--- /dev/null
++++ w/apps/calculator/calculator.os.php
+@@ -0,0 +1,29 @@
++<?php
++
++namespace OpenStation\Apps\Calculator;
++
++use OpenStation\App;
++
++if ( ! defined( 'ABSPATH' ) ) {
++	defined( 'OPENSTATION_STANDALONE' ) || exit;
++}
++
++const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="4" width="40" height="56" rx="7" fill="none" stroke="currentColor" stroke-width="4"/><rect x="19" y="11" width="26" height="11" rx="2" fill="currentColor"/><circle cx="22" cy="32" r="3.5" fill="currentColor"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="42" cy="32" r="3.5" fill="currentColor"/><circle cx="22" cy="42" r="3.5" fill="currentColor"/><circle cx="32" cy="42" r="3.5" fill="currentColor"/><circle cx="42" cy="42" r="3.5" fill="currentColor"/><circle cx="22" cy="52" r="3.5" fill="currentColor"/><circle cx="32" cy="52" r="3.5" fill="currentColor"/><circle cx="42" cy="52" r="3.5" fill="currentColor"/></svg>';
++
++return App::define( 'openstation-calculator' )
++	->title( __( 'Calculator', 'desktop-mode' ) )
++	->icon( ICON )
++	->size( 320, 500 )
++	->min_size( 260, 420 )
++	->desktop_icon()
++	->capabilities( 'read' )
++	->state(
++		array(
++			'display'   => '0',
++			'stored'    => '',
++			'operator'  => '',
++			'overwrite' => false,
++			'awaiting'  => false,
++			'error'     => false,
++		)
++	);
+diff --git c/apps/calculator/calculator.os.ts w/apps/calculator/calculator.os.ts
+new file mode 100644
+index 00000000..8ce592ad
+--- /dev/null
++++ w/apps/calculator/calculator.os.ts
+@@ -0,0 +1,178 @@
++import { __, defineApp, html } from '@openstation/app';
++
++export type Operator = '+' | '-' | '*' | '/';
++
++export interface State extends Record< string, unknown > {
++	display: string;
++	stored: string;
++	operator: Operator | '';
++	overwrite: boolean;
++	awaiting: boolean;
++	error: boolean;
++}
++
++interface Key {
++	input: string;
++	label: string;
++	variant: 'primary' | 'secondary' | 'ghost';
++}
++
++export const MAX_DIGITS = 15;
++
++const CLEAR: State = { display: '0', stored: '', operator: '', overwrite: false, awaiting: false, error: false };
++
++const SYMBOLS: Record< Operator, string > = { '+': '+', '-': '−', '*': '×', '/': '÷' };
++
++const KEYS: Key[] = [
++	{ input: 'clear', label: 'AC', variant: 'ghost' },
++	{ input: 'back', label: '⌫', variant: 'ghost' },
++	{ input: '%', label: '%', variant: 'ghost' },
++	{ input: '/', label: SYMBOLS[ '/' ], variant: 'ghost' },
++	{ input: '7', label: '7', variant: 'secondary' },
++	{ input: '8', label: '8', variant: 'secondary' },
++	{ input: '9', label: '9', variant: 'secondary' },
++	{ input: '*', label: SYMBOLS[ '*' ], variant: 'ghost' },
++	{ input: '4', label: '4', variant: 'secondary' },
++	{ input: '5', label: '5', variant: 'secondary' },
++	{ input: '6', label: '6', variant: 'secondary' },
++	{ input: '-', label: SYMBOLS[ '-' ], variant: 'ghost' },
++	{ input: '1', label: '1', variant: 'secondary' },
++	{ input: '2', label: '2', variant: 'secondary' },
++	{ input: '3', label: '3', variant: 'secondary' },
++	{ input: '+', label: SYMBOLS[ '+' ], variant: 'ghost' },
++	{ input: 'negate', label: '±', variant: 'ghost' },
++	{ input: '0', label: '0', variant: 'secondary' },
++	{ input: '.', label: '.', variant: 'secondary' },
++	{ input: '=', label: '=', variant: 'primary' },
++];
++
++const KEYBOARD: Record< string, string > = {
++	Enter: '=',
++	Backspace: 'back',
++	Delete: 'clear',
++	Escape: 'clear',
++	',': '.',
++};
++
++export const KEYBOARD_KEYS = '0 1 2 3 4 5 6 7 8 9 . , + - * / % = Enter Backspace Delete Escape';
++
++function isOperator( input: string ): input is Operator {
++	return input === '+' || input === '-' || input === '*' || input === '/';
++}
++
++export function calculate( a: number, operator: Operator, b: number ): number {
++	switch ( operator ) {
++		case '+':
++			return a + b;
++		case '-':
++			return a - b;
++		case '*':
++			return a * b;
++		default:
++			return a / b;
++	}
++}
++
++export function formatNumber( value: number ): string | null {
++	return Number.isFinite( value ) ? String( Number( value.toPrecision( MAX_DIGITS ) ) ) : null;
++}
++
++function settle( state: State ): string | null {
++	const value = Number( state.display );
++	return formatNumber( state.operator ? calculate( Number( state.stored ), state.operator, value ) : value );
++}
++
++function typeDigit( state: State, digit: string ): State {
++	if ( state.overwrite ) {
++		return { ...state, display: digit, overwrite: false, awaiting: false };
++	}
++	if ( state.display === '0' || state.display === '-0' ) {
++		return { ...state, display: state.display.replace( '0', digit ) };
++	}
++	if ( state.display.replace( /\D/g, '' ).length >= MAX_DIGITS ) {
++		return state;
++	}
++	return { ...state, display: state.display + digit };
++}
++
++export function press( state: State, input: string ): State {
++	if ( input === 'clear' || ( state.error && ! /^[0-9.]$/.test( input ) ) ) {
++		return { ...CLEAR };
++	}
++	const current = state.error ? { ...CLEAR } : state;
++	if ( /^[0-9]$/.test( input ) ) {
++		return typeDigit( current, input );
++	}
++	if ( isOperator( input ) ) {
++		const result = current.awaiting ? current.display : settle( current );
++		if ( result === null ) {
++			return { ...CLEAR, error: true };
++		}
++		return { ...current, display: result, stored: result, operator: input, overwrite: true, awaiting: true };
++	}
++	switch ( input ) {
++		case '.':
++			if ( current.overwrite ) {
++				return { ...current, display: '0.', overwrite: false, awaiting: false };
++			}
++			return current.display.includes( '.' ) ? current : { ...current, display: `${ current.display }.` };
++		case '=': {
++			const result = settle( current );
++			return result === null ? { ...CLEAR, error: true } : { ...CLEAR, display: result, overwrite: true };
++		}
++		case '%':
++			return { ...current, display: formatNumber( Number( current.display ) / 100 ) ?? '0', overwrite: true, awaiting: false };
++		case 'negate': {
++			if ( current.awaiting ) {
++				return { ...current, display: '-0', overwrite: false, awaiting: false };
++			}
++			const display = current.display.startsWith( '-' ) ? current.display.slice( 1 ) : `-${ current.display }`;
++			return { ...current, display };
++		}
++		case 'back': {
++			if ( current.overwrite ) {
++				return current;
++			}
++			const display = current.display.slice( 0, -1 );
++			return { ...current, display: display === '' || display === '-' ? '0' : display };
++		}
++	}
++	return current;
++}
++
++export function expression( state: State ): string {
++	return state.operator ? `${ state.stored } ${ SYMBOLS[ state.operator ] }` : '';
++}
++
++export default defineApp< State, null >( 'openstation-calculator', {
++	local: {
++		press: ( state, args ) => press( state, String( args.input ?? '' ) ),
++		type: ( state, args ) => {
++			if ( args.ctrl || args.meta || args.alt ) {
++				return state;
++			}
++			const key = String( args.key ?? '' );
++			return press( state, KEYBOARD[ key ] ?? key );
++		},
++	},
++
++	placeholder: () => null,
++
++	view: ( { state } ) => html`
++		<div class="os-calc" tabindex="-1" os-action="type" os-on="keydown" os-keys=${ KEYBOARD_KEYS }>
++			<div class="os-calc__screen">
++				<div class="os-calc__expression">${ expression( state ) }</div>
++				<os-display size="xl" value=${ state.error ? __( 'Error' ) : state.display }></os-display>
++			</div>
++			<div class="os-calc__keys">
++				${ KEYS.map(
++		( key ) => html`<os-key fill-cell variant=${ key.variant } label=${ key.label } os-action="press" os-arg-input=${ key.input }></os-key>`,
++	) }
++			</div>
++		</div>
++	`,
++
++	mounted: ( ctx ) => {
++		ctx.root.querySelector< HTMLElement >( '.os-calc' )?.focus();
++	},
++} );
+diff --git c/apps/calculator/calculator.test.ts w/apps/calculator/calculator.test.ts
+new file mode 100644
+index 00000000..4124b1d6
+--- /dev/null
++++ w/apps/calculator/calculator.test.ts
+@@ -0,0 +1,35 @@
++import { describe, expect, it } from 'vitest';
++import { press, type State } from './calculator.os';
++
++const CLEAR: State = { display: '0', stored: '', operator: '', overwrite: false, awaiting: false, error: false };
++
++function run( inputs: string[] ): State {
++	return inputs.reduce( press, CLEAR );
++}
++
++describe( 'press', () => {
++	it( 'evaluates left to right and hides binary float noise', () => {
++		expect( run( [ '2', '+', '3', '*', '4', '=' ] ).display ).toBe( '20' );
++		expect( run( [ '0', '.', '1', '+', '0', '.', '2', '=' ] ).display ).toBe( '0.3' );
++	} );
++
++	it( 'swaps a just-pressed operator instead of applying it', () => {
++		const state = run( [ '9', '+', '-', '4', '=' ] );
++		expect( state.display ).toBe( '5' );
++	} );
++
++	it( 'keeps the pending operand when a percent becomes the second operand', () => {
++		expect( run( [ '2', '0', '0', '+', '1', '0', '%', '=' ] ).display ).toBe( '200.1' );
++	} );
++
++	it( 'reports division by zero and starts over on the next digit', () => {
++		const failed = run( [ '8', '/', '0', '=' ] );
++		expect( failed.error ).toBe( true );
++		expect( press( failed, '7' ) ).toMatchObject( { display: '7', error: false, operator: '' } );
++	} );
++
++	it( 'edits the entry but never a result', () => {
++		expect( run( [ '1', '2', '3', 'back', 'negate' ] ).display ).toBe( '-12' );
++		expect( run( [ '1', '+', '2', '=', 'back' ] ).display ).toBe( '3' );
++	} );
++} );
+diff --git c/docs/app-framework.md w/docs/app-framework.md
+index 2a5f5245..a14568b9 100644
+--- c/docs/app-framework.md
++++ w/docs/app-framework.md
+@@ -185,7 +185,7 @@ Inside `view()` you write ordinary HTML with `<os-*>` components (see [`componen
+ 
+ **Every `<os-*>` component is usable.** Its attributes are plain HTML; its properties come through `os-prop-*`; its events come through `os-on` (the runtime listens for every event the kit emits — `tests/vitest/app-runtime-props-and-events.test.ts` scans the component sources and fails when the list falls behind). Components the shell has not defined yet are loaded on demand after the render via `wp.os.loadComponents()`.
+ 
+-The **natural event** per tag: `os-button`/`button`/`a` → `click`; `os-select`/`os-segmented`/`os-swatch-grid`/`os-multiselect` → `os-pick`; `os-text-field`/`os-textarea`/`os-number-field` → `os-input-change`; `os-switch` → `os-switch-change`; `os-checkbox` → `os-checkbox-change`; `os-disclosure` → `os-disclosure-toggle`; `os-tabs` → `os-tab-change`; `os-card` → `os-card-click`; `os-histogram` → `os-series-toggle`; `os-chip` → `os-chip-dismiss`; `os-table` → `os-table-row-click`; `os-form` → `os-form-submit` (`$args['values']`); `os-menu` → `os-menu-item-click`; `os-context-menu` → `os-context-menu-pick`; `os-tag-input` → `os-tag-add`; `os-category-picker` → `os-categories-change`; `os-role-picker` → `os-role-toggle`; `os-user-search` → `os-user-pick`; `os-color-field` → `os-color-change`; `os-range-field` → `os-range-change`; `os-split` → `os-split-change` (`$args['position']`); `os-steps` → `os-step-click`; `os-notice` → `os-notice-dismiss`; `os-flyout` → `os-flyout-dismiss`; `os-coachmark` → `os-coachmark-primary`; `os-modal` → `os-modal-cancel`; `details` → `toggle`; `form` → `submit` (`$args['values']`); native `input`/`select`/`textarea` → `change`; anything else → `click`.
++The **natural event** per tag: `os-button`/`button`/`a` → `click`; `os-select`/`os-segmented`/`os-swatch-grid`/`os-multiselect` → `os-pick`; `os-text-field`/`os-textarea`/`os-number-field` → `os-input-change`; `os-switch` → `os-switch-change`; `os-checkbox` → `os-checkbox-change`; `os-disclosure` → `os-disclosure-toggle`; `os-tabs` → `os-tab-change`; `os-card` → `os-card-click`; `os-key` → `os-key`; `os-histogram` → `os-series-toggle`; `os-chip` → `os-chip-dismiss`; `os-table` → `os-table-row-click`; `os-form` → `os-form-submit` (`$args['values']`); `os-menu` → `os-menu-item-click`; `os-context-menu` → `os-context-menu-pick`; `os-tag-input` → `os-tag-add`; `os-category-picker` → `os-categories-change`; `os-role-picker` → `os-role-toggle`; `os-user-search` → `os-user-pick`; `os-color-field` → `os-color-change`; `os-range-field` → `os-range-change`; `os-split` → `os-split-change` (`$args['position']`); `os-steps` → `os-step-click`; `os-notice` → `os-notice-dismiss`; `os-flyout` → `os-flyout-dismiss`; `os-coachmark` → `os-coachmark-primary`; `os-modal` → `os-modal-cancel`; `details` → `toggle`; `form` → `submit` (`$args['values']`); native `input`/`select`/`textarea` → `change`; anything else → `click`.
+ 
+ Escape with the host-agnostic helpers in `OpenStation\App\Html`:
+ 
+diff --git c/src/app-runtime/bindings.ts w/src/app-runtime/bindings.ts
+index 52692e03..b06e354f 100644
+--- c/src/app-runtime/bindings.ts
++++ w/src/app-runtime/bindings.ts
+@@ -31,6 +31,9 @@ export const COMPONENT_EVENTS: readonly string[] = [
+ 	'os-split-change',
+ 	'os-input-change',
+ 	'os-input-commit',
++	'os-key',
++	'os-key-down',
++	'os-key-up',
+ 	'os-log-append',
+ 	'os-menu-item-click',
+ 	'os-modal-cancel',
+@@ -88,6 +91,7 @@ const DEFAULT_EVENTS: Record< string, string > = {
+ 	'os-avatar': 'os-avatar-click',
+ 	'os-card': 'os-card-click',
+ 	'os-tile': 'click',
++	'os-key': 'os-key',
+ 	'os-select': 'os-pick',
+ 	'os-segmented': 'os-pick',
+ 	'os-swatch-grid': 'os-pick',
+diff --git c/tests/vitest/app-runtime-props-and-events.test.ts w/tests/vitest/app-runtime-props-and-events.test.ts
+index b038fad2..46a5ac3e 100644
+--- c/tests/vitest/app-runtime-props-and-events.test.ts
++++ w/tests/vitest/app-runtime-props-and-events.test.ts
+@@ -32,6 +32,9 @@ describe( 'component events', () => {
+ 			for ( const match of source.matchAll( /new CustomEvent\(\s*'(os-[a-z-]+)'/g ) ) {
+ 				emitted.add( match[ 1 ] );
+ 			}
++			for ( const match of source.matchAll( /name: '(os-[a-z-]+)'/g ) ) {
++				emitted.add( match[ 1 ] );
++			}
+ 		}
+ 		expect( emitted.size ).toBeGreaterThan( 40 );
+ 		const missing = Array.from( emitted ).filter( ( name ) => ! COMPONENT_EVENTS.includes( name ) );

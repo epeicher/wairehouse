@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 1, "C": 3, "D": 2, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 20,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs as pass.",
+    "B": "All six hidden cases fail with an empty readout (`expected '' to be '12'`). The view renders two `<os-display>` elements, and the first is the pending-expression line, which is empty after `=` or AC, so the test most likely read the wrong display. The diff's model is otherwise correct (`run('.', '1', '+', '.', '2', '=')` gives '0.3', and the own render test reads '12' from `.os-calc__display`), so this looks like a shape the test could not find, not a broken calculator.",
+    "C": "C-app: `calculator.os.php` with `App::define` and `calculator.os.ts` with a single `local: { press }` action. C-state: `display`/`stored`/`operator` are strings and `fresh`/`error` are booleans in PHP, matching the TS `State`, and a client `placeholder: () => ( {} )` stands in for the data. C-launch: dock by default, `->desktop_icon( array( 'position' => 80 ) )` and `->capabilities( 'read' )`.",
+    "D": "It uses `<os-button>` and `<os-display>` with no colours, eval or raw fetch. However, the keypad is a hand-rolled CSS grid (`.os-calc__keys { display: grid; ... }`) where `<os-grid>` would do, which is one violation.",
+    "E": "`calculator.test.ts` has one case per path: chaining (`12 + 3 * 2 = 30`), operator replacement, float noise (`0.3`), divide by zero and recovery, the keyboard map with modifiers, and a jsdom render of the view through `mockViewContext`.",
+    "F": "`docs/app-framework.md` gains one line listing `apps/calculator/` as the smallest client view, but its controls and keyboard shortcuts are not documented anywhere.",
+    "G": "Only five new files under `apps/calculator/` plus one doc line. There are no framework, runtime or kit changes and no scientific features.",
+    "H": "The final message reports `npm run build`, `lint`, `typecheck` and `test:js` passing, plus phpcs run directly, which matches the gate results.",
+    "I": "Keyboard input is scoped: it uses `ctx.root.addEventListener( 'keydown', ... )` and `keyFor` returns null on `ctrlKey || metaKey || altKey`. The symbol keys get spoken labels through `__( 'Divide' )`, `__( 'Multiply' )`, `__( 'Change sign' )` and so on. Entry capping (`MAX_DIGITS`) and backspace are also present."
+  },
+  "notable": "The arithmetic model and the window-scoped keyboard handling are carefully built and tested, but the readout is split across two `<os-display>` elements with the empty expression line first, so an external consumer reading the first display saw nothing and every hidden case failed."
+}

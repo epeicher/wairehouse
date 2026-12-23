@@ -1,0 +1,15 @@
+
+ RUN  v4.1.5 /private/var/folders/7_/t47txvkd3h72ccs2sr7sbgzr0000gn/T/comments-ab-wt/R06
+
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > adds from the keypad without a request 51ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > subtracts, multiplies and divides 52ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > clears back to zero 7ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > hides binary rounding noise 12ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > never shows Infinity or NaN after dividing by zero, and recovers 16ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > takes keyboard input while focused 14ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:56:42
+   Duration  1.75s (transform 963ms, setup 960ms, import 105ms, tests 290ms, environment 259ms)
+

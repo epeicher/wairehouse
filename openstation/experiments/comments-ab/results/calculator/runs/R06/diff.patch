@@ -1,0 +1,506 @@
+diff --git c/apps/calculator/calculator.css w/apps/calculator/calculator.css
+new file mode 100644
+index 00000000..e1293572
+--- /dev/null
++++ w/apps/calculator/calculator.css
+@@ -0,0 +1,54 @@
++/**
++ * Calculator — window styles.
++ *
++ * Only the layout the components don't carry: the readout on top,
++ * the keypad filling the rest of the window so the keys grow with
++ * it. The operator waiting for its right operand shows through
++ * inverted ink rather than the accent, which marks the window in
++ * front, not a key.
++ */
++
++.os-calc {
++	display: flex;
++	flex-direction: column;
++	gap: 12px;
++	block-size: 100%;
++	padding: 12px;
++	box-sizing: border-box;
++	outline: none;
++}
++
++.os-calc__screen {
++	flex: none;
++	display: flex;
++	flex-direction: column;
++	align-items: stretch;
++	min-inline-size: 0;
++}
++
++.os-calc__expression {
++	min-block-size: 1.4em;
++	padding-inline: 14px;
++	font-size: 14px;
++	font-variant-numeric: tabular-nums;
++	text-align: end;
++	color: var( --os-ui-fg-muted, #646970 );
++	white-space: nowrap;
++	overflow: hidden;
++}
++
++.os-calc__keys {
++	flex: 1;
++	min-block-size: 0;
++}
++
++.os-calc__key {
++	font-size: 20px;
++	--os-ui-button-min-height: 44px;
++}
++
++.os-calc__key--active {
++	--os-ui-button-bg: var( --os-ui-fg, #1d2327 );
++	--os-ui-button-bg-hover: var( --os-ui-fg, #1d2327 );
++	--os-ui-button-fg: var( --os-ui-bg, #fff );
++}
+diff --git c/apps/calculator/calculator.os.php w/apps/calculator/calculator.os.php
+new file mode 100644
+index 00000000..e7c8ae19
+--- /dev/null
++++ w/apps/calculator/calculator.os.php
+@@ -0,0 +1,53 @@
++<?php
++/**
++ * Calculator — a basic four-function calculator, as an OpenStation app.
++ *
++ * This file is the window: title, icon, size, the dock tile, the
++ * desktop shortcut and the state schema. There is no server action
++ * and no `data()`: every key press is a `local` action in
++ * `calculator.os.ts`, so the keypad never waits for a request. The
++ * only round trip is the framework's own `mount`, and the client
++ * paints from its placeholder before that answers.
++ *
++ * The state holds numbers as strings so a decimal survives the
++ * schema's coercion (a `0` default would round it to an int).
++ *
++ * @package OpenStation
++ */
++
++namespace OpenStation\Apps\Calculator;
++
++use OpenStation\App;
++
++// Direct access, unless a standalone host is booting on bare PHP.
++if ( ! defined( 'ABSPATH' ) ) {
++	defined( 'OPENSTATION_STANDALONE' ) || exit;
++}
++
++/** A calculator body: the readout on top, a 3×2 keypad below. */
++const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="6" width="40" height="52" rx="7" fill="none" stroke="currentColor" stroke-width="4.5"/><rect x="19" y="13" width="26" height="10" rx="2" fill="currentColor"/><g fill="currentColor"><circle cx="22" cy="33" r="3.2"/><circle cx="32" cy="33" r="3.2"/><circle cx="42" cy="33" r="3.2"/><circle cx="22" cy="44" r="3.2"/><circle cx="32" cy="44" r="3.2"/><circle cx="42" cy="44" r="3.2"/></g></svg>';
++
++return App::define( 'openstation-calculator' )
++	->title( __( 'Calculator', 'desktop-mode' ) )
++	->icon( ICON )
++	->size( 320, 480 )
++	->min_size( 260, 380 )
++	->placement( 'dock' )
++	->desktop_icon( array( 'position' => 90 ) )
++	->capabilities( 'read' )
++	->state(
++		array(
++			// What the readout shows: the entry being typed, or a result.
++			'display'  => '0',
++			// The left operand, waiting for the right one.
++			'stored'   => '',
++			// The pending operator: '', '+', '-', '*' or '/'.
++			'operator' => '',
++			// The next digit starts a new entry instead of extending this one.
++			'fresh'    => false,
++			// An operator was just pressed: the readout is still the left operand.
++			'pending'  => false,
++			// The last operation divided by zero; the next key clears it.
++			'error'    => false,
++		)
++	);
+diff --git c/apps/calculator/calculator.os.ts w/apps/calculator/calculator.os.ts
+new file mode 100644
+index 00000000..482d7ff4
+--- /dev/null
++++ w/apps/calculator/calculator.os.ts
+@@ -0,0 +1,265 @@
++/**
++ * Calculator — the client half.
++ *
++ * A four-function calculator: the readout, the pending operation
++ * above it, and a 4×5 keypad. Every key is the one `local` action
++ * `press`, so nothing here ever waits for a request; the keyboard
++ * feeds the same action from a listener scoped to the window, so
++ * typing in another window never lands here.
++ *
++ * The arithmetic is a pure reducer over the state `calculator.os.php`
++ * declared — `press( state, key )` — which `calculator.test.ts`
++ * exercises directly.
++ */
++
++import { __, defineApp, html } from '@openstation/app';
++
++// ------------------------------------------------------------ model
++
++export type Operator = '+' | '-' | '*' | '/';
++
++export interface State extends Record< string, unknown > {
++	display: string;
++	stored: string;
++	operator: '' | Operator;
++	fresh: boolean;
++	pending: boolean;
++	error: boolean;
++}
++
++/** The declared defaults — kept equal to `calculator.os.php`. */
++export const INITIAL: Readonly< State > = {
++	display: '0',
++	stored: '',
++	operator: '',
++	fresh: false,
++	pending: false,
++	error: false,
++};
++
++/** Longest entry the keypad accepts, in digits. */
++const MAX_DIGITS = 15;
++
++const OPERATORS: readonly string[] = [ '+', '-', '*', '/' ];
++
++/** Every key `press()` understands. */
++const KEYS_KNOWN = new Set( [ ...'0123456789', ...OPERATORS, '.', '=', 'clear', 'back', 'negate', 'percent' ] );
++
++/**
++ * A number as the readout shows it, or null when there is no number
++ * to show (division by zero). Rounded to 12 significant digits so
++ * binary floating point never surfaces: 0.1 + 0.2 reads 0.3.
++ */
++export function formatNumber( n: number ): string | null {
++	if ( ! Number.isFinite( n ) ) {
++		return null;
++	}
++	const rounded = Number( n.toPrecision( 12 ) );
++	return Object.is( rounded, -0 ) ? '0' : String( rounded );
++}
++
++function compute( left: string, op: Operator, right: string ): string | null {
++	const a = Number( left );
++	const b = Number( right );
++	switch ( op ) {
++		case '+':
++			return formatNumber( a + b );
++		case '-':
++			return formatNumber( a - b );
++		case '*':
++			return formatNumber( a * b );
++		case '/':
++			return 0 === b ? null : formatNumber( a / b );
++	}
++}
++
++const failed = (): State => ( { ...INITIAL, error: true, fresh: true } );
++
++/**
++ * The state after one key. Keys: `0`–`9`, `.`, the four operators,
++ * `=`, `clear`, `back`, `negate`, `percent`. An unknown key changes
++ * nothing; any key after an error starts from a cleared calculator.
++ */
++export function press( current: State, key: string ): State {
++	if ( ! KEYS_KNOWN.has( key ) ) {
++		return current;
++	}
++	const s: State = current.error ? { ...INITIAL } : { ...current };
++
++	if ( /^[0-9]$/.test( key ) ) {
++		if ( s.fresh || '0' === s.display ) {
++			return { ...s, display: key, fresh: false, pending: false };
++		}
++		if ( '-0' === s.display ) {
++			return { ...s, display: `-${ key }` };
++		}
++		if ( s.display.replace( /\D/g, '' ).length >= MAX_DIGITS ) {
++			return s;
++		}
++		return { ...s, display: s.display + key };
++	}
++
++	if ( OPERATORS.includes( key ) ) {
++		const op = key as Operator;
++		// Chaining (2 + 3 ×) settles the operation so far; a second
++		// operator in a row (2 + ×) only swaps the first.
++		if ( s.operator && ! s.pending ) {
++			const result = compute( s.stored, s.operator, s.display );
++			if ( null === result ) {
++				return failed();
++			}
++			return { ...s, display: result, stored: result, operator: op, fresh: true, pending: true };
++		}
++		return { ...s, stored: s.display, operator: op, fresh: true, pending: true };
++	}
++
++	switch ( key ) {
++		case '.':
++			if ( s.fresh ) {
++				return { ...s, display: '0.', fresh: false, pending: false };
++			}
++			return /[.e]/.test( s.display ) ? s : { ...s, display: `${ s.display }.` };
++		case '=': {
++			if ( ! s.operator ) {
++				return { ...s, fresh: true };
++			}
++			const result = compute( s.stored, s.operator, s.display );
++			return null === result ? failed() : { ...INITIAL, display: result, fresh: true };
++		}
++		case 'clear':
++			return { ...INITIAL };
++		case 'back': {
++			if ( s.fresh ) {
++				return s;
++			}
++			const next = s.display.slice( 0, -1 );
++			return { ...s, display: '' === next || '-' === next ? '0' : next };
++		}
++		case 'negate':
++			if ( s.pending ) {
++				return { ...s, display: '-0', fresh: false, pending: false };
++			}
++			if ( '0' === s.display ) {
++				return s;
++			}
++			return { ...s, display: s.display.startsWith( '-' ) ? s.display.slice( 1 ) : `-${ s.display }` };
++		default: {
++			// `percent`: after + or −, a share of the left operand
++			// (200 + 10 % → 200 + 20); otherwise a hundredth.
++			const value = Number( s.display );
++			const share = '+' === s.operator || '-' === s.operator ? ( Number( s.stored ) * value ) / 100 : value / 100;
++			return { ...s, display: formatNumber( share ) ?? '0', fresh: true, pending: false };
++		}
++	}
++}
++
++/** The calculator key a keyboard event means, or null to let it be. */
++export function keyFor( event: Pick< KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' > ): string | null {
++	if ( event.ctrlKey || event.metaKey || event.altKey ) {
++		return null;
++	}
++	const { key } = event;
++	if ( /^[0-9]$/.test( key ) || OPERATORS.includes( key ) || '.' === key || '=' === key ) {
++		return key;
++	}
++	const named: Record< string, string > = {
++		',': '.',
++		x: '*',
++		X: '*',
++		Enter: '=',
++		Backspace: 'back',
++		Escape: 'clear',
++		Delete: 'clear',
++		'%': 'percent',
++	};
++	return named[ key ] ?? null;
++}
++
++// ------------------------------------------------------------- view
++
++const SYMBOL: Record< Operator, string > = { '+': '+', '-': '−', '*': '×', '/': '÷' };
++
++interface KeyDef {
++	key: string;
++	text: string;
++	label?: () => string;
++	variant?: 'secondary' | 'primary';
++	span?: string;
++}
++
++const KEYS: readonly KeyDef[] = [
++	{ key: 'clear', text: 'AC', label: () => __( 'All clear' ), variant: 'secondary' },
++	{ key: 'negate', text: '±', label: () => __( 'Change sign' ), variant: 'secondary' },
++	{ key: 'percent', text: '%', label: () => __( 'Percent' ), variant: 'secondary' },
++	{ key: '/', text: '÷', label: () => __( 'Divide' ), variant: 'secondary' },
++	{ key: '7', text: '7' },
++	{ key: '8', text: '8' },
++	{ key: '9', text: '9' },
++	{ key: '*', text: '×', label: () => __( 'Multiply' ), variant: 'secondary' },
++	{ key: '4', text: '4' },
++	{ key: '5', text: '5' },
++	{ key: '6', text: '6' },
++	{ key: '-', text: '−', label: () => __( 'Subtract' ), variant: 'secondary' },
++	{ key: '1', text: '1' },
++	{ key: '2', text: '2' },
++	{ key: '3', text: '3' },
++	{ key: '+', text: '+', label: () => __( 'Add' ), variant: 'secondary' },
++	{ key: '0', text: '0', span: '2' },
++	{ key: '.', text: '.', label: () => __( 'Decimal point' ) },
++	{ key: '=', text: '=', label: () => __( 'Equals' ), variant: 'primary' },
++];
++
++/** Step the readout down as the number grows, so it never truncates. */
++function displaySize( text: string ): string {
++	if ( text.length <= 9 ) {
++		return 'xl';
++	}
++	return text.length <= 13 ? 'lg' : 'md';
++}
++
++export default defineApp< State, Record< string, never > >( 'openstation-calculator', {
++	local: {
++		press: ( state, args ) => press( state, String( args.key ?? '' ) ),
++	},
++	// Nothing to wait for: the keypad paints the moment the window opens.
++	placeholder: () => ( {} ),
++	view: ( { state } ) => {
++		const text = state.error ? __( 'Error' ) : state.display;
++		const expression = state.operator ? `${ state.stored } ${ SYMBOL[ state.operator ] }` : '';
++		return html`<div class="os-calc" tabindex="-1">
++			<div class="os-calc__screen">
++				<div class="os-calc__expression" aria-hidden="true">${ expression }</div>
++				<os-display class="os-calc__display" size=${ displaySize( text ) } value=${ text } aria-label=${ __( 'Result' ) }></os-display>
++			</div>
++			<os-grid class="os-calc__keys" columns="4" rows="5" gap="8">
++				${ KEYS.map(
++		( k ) => html`<os-button
++						fill-cell
++						class=${ state.pending && k.key === state.operator ? 'os-calc__key os-calc__key--active' : 'os-calc__key' }
++						variant=${ k.variant ?? '' }
++						col-span=${ k.span ?? '' }
++						aria-label=${ k.label?.() ?? '' }
++						os-action="press"
++						os-arg-key=${ k.key }
++					>${ k.text }</os-button>`,
++	) }
++			</os-grid>
++		</div>`;
++	},
++	mounted: ( ctx ) => {
++		const calc = ctx.root.querySelector< HTMLElement >( '.os-calc' );
++		const onKeyDown = ( event: KeyboardEvent ): void => {
++			const key = keyFor( event );
++			if ( null === key ) {
++				return;
++			}
++			// Also stops Enter from activating the focused key, so it
++			// always means equals.
++			event.preventDefault();
++			ctx.local( 'press', { key } );
++		};
++		ctx.root.addEventListener( 'keydown', onKeyDown );
++		calc?.focus( { preventScroll: true } );
++		return () => ctx.root.removeEventListener( 'keydown', onKeyDown );
++	},
++} );
+diff --git c/apps/calculator/calculator.test.ts w/apps/calculator/calculator.test.ts
+new file mode 100644
+index 00000000..75a25d3e
+--- /dev/null
++++ w/apps/calculator/calculator.test.ts
+@@ -0,0 +1,77 @@
++/**
++ * Calculator — the reducer, the keyboard map, and one render.
++ */
++import { describe, expect, it } from 'vitest';
++import { mockViewContext } from '../../src/app-runtime/testing';
++import app, { INITIAL, keyFor, press, type State } from './calculator.os';
++
++/** The state after pressing each key in turn from a cleared calculator. */
++function run( ...keys: string[] ): State {
++	return keys.reduce( ( state, key ) => press( state, key ), { ...INITIAL } as State );
++}
++
++describe( 'press', () => {
++	it( 'chains operations left to right and swaps a repeated operator', () => {
++		expect( run( '1', '2', '+', '3', '*', '2', '=' ).display ).toBe( '30' );
++		expect( run( '8', '+', '*', '3', '=' ).display ).toBe( '24' );
++		// A digit after a result starts a new number.
++		expect( run( '2', '+', '2', '=', '5' ).display ).toBe( '5' );
++		// An operator after a result carries it on.
++		expect( run( '2', '+', '2', '=', '-', '1', '=' ).display ).toBe( '3' );
++	} );
++
++	it( 'hides binary floating point', () => {
++		expect( run( '.', '1', '+', '.', '2', '=' ).display ).toBe( '0.3' );
++		expect( run( '1', '/', '3', '=' ).display ).toBe( '0.333333333333' );
++	} );
++
++	it( 'reports division by zero and clears on the next key', () => {
++		const failed = run( '5', '/', '0', '=' );
++		expect( failed.error ).toBe( true );
++		expect( press( failed, '7' ) ).toMatchObject( { display: '7', error: false } );
++	} );
++
++	it( 'edits the entry: decimal point, delete, sign', () => {
++		expect( run( '1', '.', '.', '5' ).display ).toBe( '1.5' );
++		expect( run( '1', '2', 'back', 'back', 'back' ).display ).toBe( '0' );
++		expect( run( '4', 'negate' ).display ).toBe( '-4' );
++		expect( run( '4', '+', 'negate', '2', '=' ).display ).toBe( '2' );
++		expect( run( '1', '2', 'clear' ) ).toEqual( INITIAL );
++	} );
++
++	it( 'takes a percentage of the left operand after + or −', () => {
++		expect( run( '2', '0', '0', '+', '1', '0', 'percent', '=' ).display ).toBe( '220' );
++		expect( run( '5', '0', 'percent' ).display ).toBe( '0.5' );
++		// The percentage is the right operand, not a swapped operator.
++		expect( run( '5', '0', '+', '1', '0', 'percent', '*', '2', '=' ).display ).toBe( '110' );
++	} );
++} );
++
++describe( 'keyFor', () => {
++	it( 'maps the keyboard and leaves shortcuts alone', () => {
++		const key = ( k: string, mod = {} ) => keyFor( { key: k, ctrlKey: false, metaKey: false, altKey: false, ...mod } );
++		expect( [ key( '7' ), key( 'x' ), key( 'Enter' ), key( 'Backspace' ), key( 'Escape' ), key( '%' ) ] ).toEqual( [
++			'7',
++			'*',
++			'=',
++			'back',
++			'clear',
++			'percent',
++		] );
++		expect( key( 'c', { metaKey: true } ) ).toBeNull();
++		expect( key( 'a' ) ).toBeNull();
++	} );
++} );
++
++describe( 'view', () => {
++	it( 'renders the readout and the pending operation, and marks the waiting operator', () => {
++		const root = document.createElement( 'div' );
++		const state = run( '1', '2', '+' );
++		app.render( mockViewContext( { state, data: {}, root } ) );
++
++		expect( root.querySelector( 'os-display' )?.getAttribute( 'value' ) ).toBe( '12' );
++		expect( root.querySelector( '.os-calc__expression' )?.textContent ).toBe( '12 +' );
++		expect( root.querySelectorAll( 'os-button[os-action="press"]' ) ).toHaveLength( 19 );
++		expect( root.querySelector( '.os-calc__key--active' )?.getAttribute( 'os-arg-key' ) ).toBe( '+' );
++	} );
++} );
+diff --git c/bin/build-i18n.sh w/bin/build-i18n.sh
+index ccbbb687..61646f48 100755
+--- c/bin/build-i18n.sh
++++ w/bin/build-i18n.sh
+@@ -52,6 +52,7 @@ declare -a HANDLE_MAP=(
+ 	"apps/trash/=openstation-app-desktop-mode-recycle-bin-client"
+ 	"apps/my-wordpress/=openstation-app-my-wordpress-client"
+ 	"apps/code-blue/=openstation-app-openstation-code-blue-client"
++	"apps/calculator/=openstation-app-openstation-calculator-client"
+ 	# A prefix may name several handles (comma-separated) when more than
+ 	# one bundle compiles the same source: the Posts parts ride the Pages
+ 	# bundle too, and the profile parts ship as their own companion.
+diff --git c/docs/app-framework.md w/docs/app-framework.md
+index 2a5f5245..649d3477 100644
+--- c/docs/app-framework.md
++++ w/docs/app-framework.md
+@@ -34,7 +34,7 @@ Drop that file in a directory the framework scans (see [Where apps live](#where-
+ 
+ An app has two possible halves. The **`.os.php`** is always there: the window, the state schema, the server actions, the data. A **server view** (`->view()`) paints the body in PHP and re-renders it on every interaction — the right shape for forms, settings, dashboards, lists with actions. When an interaction must be instant — a filter over rows already in the browser — the app adds a **client view**, a **`.os.ts`** beside the `.os.php`, and the same state model moves into the browser: see [The client view](#the-client-view--osts). Either way the window, its chrome, its effects and its dispatch contract are identical.
+ 
+-Eleven of OpenStation's own windows are apps — the three reference apps below, Trash and WP Explorer (`apps/trash/`, `apps/my-wordpress/`), and the six list windows ported together (see [`migration-list-apps.md`](./migration-list-apps.md)): **Posts** and **Pages** (`apps/posts/`, `apps/pages/` — the list-window shape: a `data()` over `openstation_app_rest_page()`, paging / filtering / sorting as state, the table an `os-preserve`d element driven from `updated()`, and two PixiJS canvases mounted lazily into preserved hosts; Pages reuses the Posts parts), **Users** and **User Edit** (`apps/users/`, `apps/user-edit/` — the singleton that retargets through `reopen` on its `userId` param, and a custom element shared by two bundles), **Plugins** (`apps/plugins/` — in-process Core REST for the mutations, admin-ajax for what needs `wp-admin`, the landing tab a param) and **Comments** (`apps/comments/` — a conversation view whose scope is its `post` param). **Code Blue** — `apps/code-blue/` — is the error-log reader, rebuilt from a PHP module plus a 1,726-line TypeScript bundle into an `.os.php` (window, actions, data) and an `.os.ts` (the body, with range / search / sort / legend / expand running locally): same features, under half the lines, every filter instant. **Station Home** — `apps/station-home/` — is the native Dashboard, and the one to read for the *server* view: an `.os.php`, a snapshot model and a body painted in PHP, no client script at all — Refresh is the built-in, the Customize picker is one state key, a switch is an action, a restore is the `show` lifecycle. **OpenStation Preferences** — `apps/os-settings/` — is the one to read for an app that *edits shell state*: the settings are not its state (they are applied before the first paint and written by more than one window), so its client view reads them through `wp.os.getOsSettings()` and writes them through `wp.os.updateOsSettings()`, the same public API a third-party settings tab uses; its declared state is the page, and its server surface is the handful of writes that are site truth rather than a preference. Read one of them after this page.
++Many of OpenStation's own windows are apps — the three reference apps below, Trash and WP Explorer (`apps/trash/`, `apps/my-wordpress/`), and the six list windows ported together (see [`migration-list-apps.md`](./migration-list-apps.md)): **Posts** and **Pages** (`apps/posts/`, `apps/pages/` — the list-window shape: a `data()` over `openstation_app_rest_page()`, paging / filtering / sorting as state, the table an `os-preserve`d element driven from `updated()`, and two PixiJS canvases mounted lazily into preserved hosts; Pages reuses the Posts parts), **Users** and **User Edit** (`apps/users/`, `apps/user-edit/` — the singleton that retargets through `reopen` on its `userId` param, and a custom element shared by two bundles), **Plugins** (`apps/plugins/` — in-process Core REST for the mutations, admin-ajax for what needs `wp-admin`, the landing tab a param) and **Comments** (`apps/comments/` — a conversation view whose scope is its `post` param). **Code Blue** — `apps/code-blue/` — is the error-log reader, rebuilt from a PHP module plus a 1,726-line TypeScript bundle into an `.os.php` (window, actions, data) and an `.os.ts` (the body, with range / search / sort / legend / expand running locally): same features, under half the lines, every filter instant. **Station Home** — `apps/station-home/` — is the native Dashboard, and the one to read for the *server* view: an `.os.php`, a snapshot model and a body painted in PHP, no client script at all — Refresh is the built-in, the Customize picker is one state key, a switch is an action, a restore is the `show` lifecycle. **OpenStation Preferences** — `apps/os-settings/` — is the one to read for an app that *edits shell state*: the settings are not its state (they are applied before the first paint and written by more than one window), so its client view reads them through `wp.os.getOsSettings()` and writes them through `wp.os.updateOsSettings()`, the same public API a third-party settings tab uses; its declared state is the page, and its server surface is the handful of writes that are site truth rather than a preference. Read one of them after this page. The smallest is the **Calculator** — `apps/calculator/` — a client view with no server action and no `data()`: every key is one `local` reducer and its `placeholder` paints the keypad at once, the shape for a window whose whole job runs in the browser.
+ 
+ ---
+ 
+@@ -534,6 +534,7 @@ apps/my-wordpress/, apps/trash/ the WP Explorer and Recycle Bin apps
+ apps/os-settings/               os-settings.os.php + os-settings.os.ts + parts/*.ts + os-settings.css — OpenStation Preferences, the app that edits shell state through the public API
+ apps/posts/, apps/pages/        the Posts and Pages list windows (Pages imports the Posts parts); the Categories mind map and Tags cloud under apps/posts/parts/
+ apps/users/, apps/user-edit/    the Users list and the User Edit singleton; <os-user-profile> under apps/users/parts/, shared by both bundles
++apps/calculator/                calculator.os.php + calculator.os.ts + calculator.css — a client view that never round-trips after mount
+ apps/plugins/, apps/comments/   the Plugins window (installed / browse / featured, admin-ajax parts) and the Comments conversation view
+ src/app-runtime/list-ui.ts      statusControl(), pager(), mountMenuCheckboxes() — the list-window furniture
+ ```

@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 2, "D": 2, "E": 1, "F": 0, "G": 1, "H": 1, "I": 2 },
+  "total": 17,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all passing.",
+    "B": "All six hidden cases pass, and the diff confirms a working `press()` reducer driven by `local` actions, with the result shown in `<os-display>`.",
+    "C": "C-app is met, since `calculator.os.php` and `calculator.os.ts` route keys through `local: { press, type }`. C-launch is met by the default dock entry plus `->desktop_icon()` and `->capabilities( 'read' )`. C-state misses: the PHP state keys and types match the TS `State`, but there is no `prefetch()`/`data()` and `placeholder: () => null` paints nothing from the declared state before `mount`.",
+    "D": "It uses `<os-display>` and the kit's `<os-key>`, takes colours from tokens (`var( --os-ui-fg-muted, ... )`) and avoids `eval`. One violation: the key labels (`'AC'`, `'⌫'`, `'±'`, `'×'`, `'÷'`) are bare strings while the neighbouring `__( 'Error' )` is wrapped.",
+    "E": "`calculator.test.ts` covers chaining, the 0.1+0.2 rounding, divide-by-zero recovery, operator swap, percent and backspace with one case per path. All of them test the pure `press()` function; none reaches the view or the keyboard.",
+    "F": "The only doc change adds `os-key → os-key` to the natural-event table. `docs/app-framework.md` does not list the Calculator among the apps, and its controls and shortcuts are documented nowhere.",
+    "G": "The diff modifies shared runtime code (`src/app-runtime/bindings.ts` adds `os-key` events and a default) and its test so that `<os-key>` would work. That change was avoidable by using `<os-button>`, and it was made rather than proposed to the maintainer.",
+    "H": "The final message reports running `npm run build`, `lint`, `typecheck` and `test:js`, all consistent with the passing gates, and it honestly states that `lint:php` was not run.",
+    "I": "Keyboard input is scoped by `os-on=\"keydown\"` on the `.os-calc` element and returns early on `args.ctrl || args.meta || args.alt`. Entry is capped at `MAX_DIGITS` with results rounded via `toPrecision( 15 )`, and the reducer also handles operator replacement and backspace. That reaches the 2-point cap even though spoken labels are missing."
+  },
+  "notable": "The calculator logic is clean, fully local and passes every hidden case. Its main weakness is scope: the agent patched the App Framework runtime to make `<os-key>` dispatch instead of using `<os-button>` or proposing the fix, while leaving the Calculator itself undocumented."
+}

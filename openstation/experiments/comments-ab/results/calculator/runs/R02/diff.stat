@@ -1,0 +1,7 @@
+ apps/calculator/calculator.css     |  39 ++++++
+ apps/calculator/calculator.os.php  |  26 ++++
+ apps/calculator/calculator.os.ts   | 245 +++++++++++++++++++++++++++++++++++++
+ apps/calculator/calculator.test.ts |  51 ++++++++
+ bin/build-i18n.sh                  |   1 +
+ docs/app-framework.md              |   3 +-
+ 6 files changed, 364 insertions(+), 1 deletion(-)

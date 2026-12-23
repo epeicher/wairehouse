@@ -1,0 +1,15 @@
+
+ RUN  v4.1.5 /private/tmp/claude-501/-Users-robertoaranda-github-alcazaba-plugin/def445a0-c007-400b-b4eb-ea72cefba966/scratchpad/hc-R06
+
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > adds from the keypad without a request 40ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > subtracts, multiplies and divides 12ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > clears back to zero 7ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > hides binary rounding noise 10ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > never shows Infinity or NaN after dividing by zero, and recovers 7ms
+ ✓ tests/vitest/zz-hidden-calculator.test.ts > calculator app > takes keyboard input while focused 8ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  20:08:01
+   Duration  682ms (transform 280ms, setup 288ms, import 35ms, tests 156ms, environment 145ms)
+

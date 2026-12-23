@@ -1,0 +1,15 @@
+task: calculator (rubric /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/tasks/calculator/rubric.md)
+== [R01] judging
+   total 21/23
+== [R02] judging
+   total 22/23
+== [R03] judging
+   total 22/23
+== [R04] judging
+   total 21/23
+== [R05] judging
+   total 21/23
+== [R06] judging
+   total 22/23
+
+Next: python3 -I summarize.py /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator

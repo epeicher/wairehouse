@@ -1,0 +1,14 @@
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > adds from the keypad without a request 24ms
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > subtracts, multiplies and divides 9ms
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > clears back to zero 7ms
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > hides binary rounding noise 13ms
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > never shows Infinity or NaN after dividing by zero, and recovers 7ms
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > takes keyboard input while focused 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '' to be '12' // Object.is equality
+AssertionError: expected '' to be '5' // Object.is equality
+AssertionError: expected '' to be '0' // Object.is equality
+AssertionError: expected '' to be '0.3' // Object.is equality
+AssertionError: expected '' to be '5' // Object.is equality
+AssertionError: expected '' to be '42' // Object.is equality
+      Tests  6 failed (6)

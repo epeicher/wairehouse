@@ -1,0 +1,482 @@
+diff --git c/apps/calculator/calculator.css w/apps/calculator/calculator.css
+new file mode 100644
+index 00000000..5dcbd983
+--- /dev/null
++++ w/apps/calculator/calculator.css
+@@ -0,0 +1,45 @@
++/**
++ * Calculator — window styles.
++ *
++ * Layout only: the readout over a keypad grid whose rows share the
++ * window's height, so the keys grow with it. Colours come from the
++ * `<os-display>` and `<os-button>` variants, never from here.
++ */
++
++.os-calc {
++	display: flex;
++	flex-direction: column;
++	gap: 12px;
++	block-size: 100%;
++	padding: 12px;
++	box-sizing: border-box;
++	outline: none;
++}
++
++.os-calc__readout {
++	flex: none;
++	display: flex;
++	flex-direction: column;
++}
++
++/* The pending operation is context, not the answer. */
++.os-calc__expression {
++	opacity: 0.65;
++}
++
++.os-calc__keys {
++	flex: 1;
++	display: grid;
++	grid-template-columns: repeat( 4, 1fr );
++	grid-auto-rows: 1fr;
++	gap: 8px;
++	min-block-size: 0;
++}
++
++.os-calc__key {
++	font-size: 22px;
++}
++
++.os-calc__key--wide {
++	grid-column: span 2;
++}
+diff --git c/apps/calculator/calculator.os.php w/apps/calculator/calculator.os.php
+new file mode 100644
+index 00000000..669a039e
+--- /dev/null
++++ w/apps/calculator/calculator.os.php
+@@ -0,0 +1,47 @@
++<?php
++/**
++ * Calculator — a four-function calculator, as an OpenStation app.
++ *
++ * This file is the window: title, size, icon, the dock tile, the
++ * desktop shortcut and the state schema. Every key press is a `local`
++ * action in `calculator.os.ts`, so the window never round-trips for
++ * arithmetic; there are no server actions and no `data()`.
++ *
++ * @package OpenStation
++ */
++
++namespace OpenStation\Apps\Calculator;
++
++use OpenStation\App;
++
++// Direct access, unless a standalone host is booting on bare PHP.
++if ( ! defined( 'ABSPATH' ) ) {
++	defined( 'OPENSTATION_STANDALONE' ) || exit;
++}
++
++/** A calculator body: the readout bar over a three-by-three keypad. */
++const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="6" width="40" height="52" rx="7" fill="none" stroke="currentColor" stroke-width="4.5"/><rect x="19" y="13" width="26" height="10" rx="2" fill="currentColor"/><g fill="currentColor"><circle cx="22" cy="32" r="3.2"/><circle cx="32" cy="32" r="3.2"/><circle cx="42" cy="32" r="3.2"/><circle cx="22" cy="41" r="3.2"/><circle cx="32" cy="41" r="3.2"/><circle cx="42" cy="41" r="3.2"/><circle cx="22" cy="50" r="3.2"/><circle cx="32" cy="50" r="3.2"/><circle cx="42" cy="50" r="3.2"/></g></svg>';
++
++return App::define( 'openstation-calculator' )
++	->title( __( 'Calculator', 'desktop-mode' ) )
++	->icon( ICON )
++	->size( 320, 480 )
++	->min_size( 260, 400 )
++	->desktop_icon( array( 'position' => 80 ) )
++	// Focus the keypad on open so typed digits land without a click.
++	->autofocus( '.os-calc' )
++	->capabilities( 'read' )
++	->state(
++		array(
++			// The readout, as typed: a string, so `0.` and `-0` survive.
++			'display'  => '0',
++			// The left operand waiting for the right one.
++			'stored'   => '',
++			// One of the four operators, or empty when nothing is pending.
++			'operator' => '',
++			// The next digit starts a new number instead of extending this one.
++			'fresh'    => false,
++			// The last result was undefined (a division by zero).
++			'error'    => false,
++		)
++	);
+diff --git c/apps/calculator/calculator.os.ts w/apps/calculator/calculator.os.ts
+new file mode 100644
+index 00000000..aab97fb7
+--- /dev/null
++++ w/apps/calculator/calculator.os.ts
+@@ -0,0 +1,284 @@
++/**
++ * Calculator — the client half.
++ *
++ * A four-function calculator: the readout, the pending operation
++ * above it, and a keypad of large keys. Every press — a click or a
++ * key typed while the window has focus — is the one `press` local
++ * action, so arithmetic never waits for a request.
++ *
++ * Keyboard input is listened for on the window's own mount root, not
++ * the document: `<os-key>` matches keys document-wide, which would let
++ * digits typed into another window land here, so the keypad is plain
++ * `<os-button>`s.
++ *
++ * The pure model comes first; `calculator.test.ts` exercises it
++ * directly.
++ */
++
++import { __, defineApp, html } from '@openstation/app';
++
++// ------------------------------------------------------------ model
++
++export type Operator = '' | '+' | '-' | '*' | '/';
++
++/** The state `calculator.os.php` declares. */
++export interface State extends Record< string, unknown > {
++	display: string;
++	stored: string;
++	operator: Operator;
++	fresh: boolean;
++	error: boolean;
++}
++
++export const INITIAL: State = {
++	display: '0',
++	stored: '',
++	operator: '',
++	fresh: false,
++	error: false,
++};
++
++/** Digits a typed number may hold — past this a double drifts. */
++const MAX_DIGITS = 15;
++
++/**
++ * A result as the readout shows it, or null when it is undefined.
++ * Twelve significant digits hide binary floating-point noise, so
++ * 0.1 + 0.2 reads 0.3.
++ */
++export function formatNumber( value: number ): string | null {
++	if ( ! Number.isFinite( value ) ) {
++		return null;
++	}
++	const rounded = Number( value.toPrecision( 12 ) );
++	return Object.is( rounded, -0 ) ? '0' : String( rounded );
++}
++
++/** `a op b`, or null for a division by zero. */
++export function compute( a: string, op: Operator, b: string ): string | null {
++	const x = Number( a );
++	const y = Number( b );
++	switch ( op ) {
++		case '+':
++			return formatNumber( x + y );
++		case '-':
++			return formatNumber( x - y );
++		case '*':
++			return formatNumber( x * y );
++		case '/':
++			return y === 0 ? null : formatNumber( x / y );
++		default:
++			return formatNumber( y );
++	}
++}
++
++const failed = (): State => ( { ...INITIAL, error: true, fresh: true } );
++
++function inputDigit( state: State, digit: string ): State {
++	if ( state.fresh ) {
++		return { ...state, display: digit === '.' ? '0.' : digit, fresh: false };
++	}
++	const { display } = state;
++	if ( digit === '.' ) {
++		return display.includes( '.' ) ? state : { ...state, display: `${ display }.` };
++	}
++	if ( display.replace( /[-.]/g, '' ).length >= MAX_DIGITS ) {
++		return state;
++	}
++	if ( display === '0' || display === '-0' ) {
++		return { ...state, display: display.slice( 0, -1 ) + digit };
++	}
++	return { ...state, display: display + digit };
++}
++
++function applyOperator( state: State, op: Operator ): State {
++	if ( state.operator && ! state.fresh ) {
++		// A chain: `2 + 3 ×` settles `2 + 3` before taking the ×.
++		const result = compute( state.stored, state.operator, state.display );
++		if ( result === null ) {
++			return failed();
++		}
++		return { ...state, display: result, stored: result, operator: op, fresh: true };
++	}
++	if ( state.operator ) {
++		// Two operators in a row: the second one is a change of mind.
++		return { ...state, operator: op };
++	}
++	return { ...state, stored: formatNumber( Number( state.display ) ) ?? '0', operator: op, fresh: true };
++}
++
++function equals( state: State ): State {
++	if ( ! state.operator ) {
++		return { ...state, fresh: true };
++	}
++	const result = compute( state.stored, state.operator, state.display );
++	return result === null ? failed() : { ...INITIAL, display: result, fresh: true };
++}
++
++function negate( state: State ): State {
++	if ( state.fresh && state.operator ) {
++		// Right after an operator, ± starts the second operand negative.
++		return { ...state, display: '-0', fresh: false };
++	}
++	const { display } = state;
++	return { ...state, display: display.startsWith( '-' ) ? display.slice( 1 ) : `-${ display }` };
++}
++
++function backspace( state: State ): State {
++	if ( state.fresh ) {
++		return state;
++	}
++	const next = state.display.slice( 0, -1 );
++	return { ...state, display: next === '' || next === '-' ? '0' : next };
++}
++
++/**
++ * One key press. `key` is a digit, `.`, an operator, `=`, `%`,
++ * `negate`, `back` or `clear` — what the keypad buttons carry and
++ * what {@link keyFor} maps the keyboard onto.
++ */
++export function press( state: State, key: string ): State {
++	if ( key === 'clear' ) {
++		return { ...INITIAL };
++	}
++	if ( state.error ) {
++		// Only a new number leaves the error; everything else waits for it.
++		return /^[0-9.]$/.test( key ) ? inputDigit( { ...INITIAL, fresh: true }, key ) : state;
++	}
++	if ( /^[0-9.]$/.test( key ) ) {
++		return inputDigit( state, key );
++	}
++	switch ( key ) {
++		case '+':
++		case '-':
++		case '*':
++		case '/':
++			return applyOperator( state, key );
++		case '=':
++			return equals( state );
++		case '%': {
++			const result = formatNumber( Number( state.display ) / 100 );
++			return result === null ? failed() : { ...state, display: result, fresh: true };
++		}
++		case 'negate':
++			return negate( state );
++		case 'back':
++			return backspace( state );
++		default:
++			return state;
++	}
++}
++
++/** The press a keyboard event stands for, or null to let it through. */
++export function keyFor( event: Pick< KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' > ): string | null {
++	if ( event.ctrlKey || event.metaKey || event.altKey ) {
++		return null;
++	}
++	const { key } = event;
++	if ( /^[0-9]$/.test( key ) || [ '+', '-', '*', '/', '%', '=', '.' ].includes( key ) ) {
++		return key;
++	}
++	switch ( key ) {
++		case ',':
++			return '.';
++		case 'x':
++		case 'X':
++			return '*';
++		case 'Enter':
++			return '=';
++		case 'Backspace':
++			return 'back';
++		case 'Escape':
++		case 'Delete':
++			return 'clear';
++		default:
++			return null;
++	}
++}
++
++const SYMBOLS: Record< Operator, string > = { '': '', '+': '+', '-': '−', '*': '×', '/': '÷' };
++
++/** The pending operation shown above the readout: `12 ×`. */
++export function expression( state: State ): string {
++	return state.operator ? `${ state.stored } ${ SYMBOLS[ state.operator ] }` : '';
++}
++
++// ------------------------------------------------------------- view
++
++interface Key {
++	key: string;
++	cap: string;
++	label: string;
++	variant: 'primary' | 'secondary' | 'ghost';
++	wide?: boolean;
++}
++
++/** The keypad, row by row: four columns, `0` spanning two. */
++function keypad(): Key[] {
++	const digit = ( d: string ): Key => ( { key: d, cap: d, label: d, variant: 'secondary' } );
++	const op = ( key: Operator, label: string ): Key => ( { key, cap: SYMBOLS[ key ], label, variant: 'ghost' } );
++	return [
++		{ key: 'clear', cap: 'AC', label: __( 'All clear' ), variant: 'ghost' },
++		{ key: 'negate', cap: '±', label: __( 'Change sign' ), variant: 'ghost' },
++		{ key: '%', cap: '%', label: __( 'Percent' ), variant: 'ghost' },
++		op( '/', __( 'Divide' ) ),
++		digit( '7' ),
++		digit( '8' ),
++		digit( '9' ),
++		op( '*', __( 'Multiply' ) ),
++		digit( '4' ),
++		digit( '5' ),
++		digit( '6' ),
++		op( '-', __( 'Subtract' ) ),
++		digit( '1' ),
++		digit( '2' ),
++		digit( '3' ),
++		op( '+', __( 'Add' ) ),
++		{ ...digit( '0' ), wide: true },
++		{ key: '.', cap: '.', label: __( 'Decimal point' ), variant: 'secondary' },
++		{ key: '=', cap: '=', label: __( 'Equals' ), variant: 'primary' },
++	];
++}
++
++// No server data: every interaction is local.
++type Data = Record< string, never >;
++
++export default defineApp< State, Data >( 'openstation-calculator', {
++	placeholder: () => ( {} ),
++	local: {
++		press: ( state, args ) => press( state, String( args.key ?? '' ) ),
++	},
++	view: ( { state } ) => html`
++		<div class="os-calc" tabindex="-1">
++			<div class="os-calc__readout">
++				<os-display class="os-calc__expression" size="sm" value=${ expression( state ) }></os-display>
++				<os-display class="os-calc__display" size="xl" value=${ state.error ? __( 'Error' ) : state.display }></os-display>
++			</div>
++			<div class="os-calc__keys">
++				${ keypad().map(
++		( k ) => html`<os-button
++						class=${ k.wide ? 'os-calc__key os-calc__key--wide' : 'os-calc__key' }
++						variant=${ k.variant }
++						fill-cell
++						aria-label=${ k.label }
++						os-action="press"
++						os-arg-key=${ k.key }
++					>${ k.cap }</os-button>`,
++	) }
++			</div>
++		</div>
++	`,
++	mounted: ( ctx ) => {
++		const onKey = ( event: KeyboardEvent ): void => {
++			const key = keyFor( event );
++			if ( key === null ) {
++				return;
++			}
++			// Also stops Enter from clicking the focused key a second time.
++			event.preventDefault();
++			ctx.local( 'press', { key } );
++		};
++		ctx.root.addEventListener( 'keydown', onKey );
++		return () => ctx.root.removeEventListener( 'keydown', onKey );
++	},
++} );
+diff --git c/apps/calculator/calculator.test.ts w/apps/calculator/calculator.test.ts
+new file mode 100644
+index 00000000..b87291ea
+--- /dev/null
++++ w/apps/calculator/calculator.test.ts
+@@ -0,0 +1,76 @@
++/**
++ * Calculator — the arithmetic model, the keyboard map, and one render
++ * of the keypad into jsdom.
++ */
++import { describe, expect, it } from 'vitest';
++import { mockViewContext } from '../../src/app-runtime/testing';
++import app, { INITIAL, expression, keyFor, press, type State } from './calculator.os';
++
++/** Press a sequence of keys from a cleared calculator. */
++function run( ...keys: string[] ): State {
++	return keys.reduce( press, { ...INITIAL } );
++}
++
++describe( 'model', () => {
++	it( 'settles a chain left to right and starts a new number after =', () => {
++		expect( run( '1', '2', '+', '3', '*', '2', '=' ).display ).toBe( '30' );
++		expect( run( '1', '2', '+', '3', '*' ) ).toMatchObject( { display: '15', stored: '15', operator: '*' } );
++		expect( expression( run( '1', '2', '+', '3', '*' ) ) ).toBe( '15 ×' );
++		// A second operator replaces the first instead of computing.
++		expect( run( '8', '+', '-', '3', '=' ).display ).toBe( '5' );
++		expect( run( '2', '+', '2', '=', '7' ).display ).toBe( '7' );
++	} );
++
++	it( 'hides float noise and keeps one decimal point', () => {
++		expect( run( '.', '1', '+', '.', '2', '=' ).display ).toBe( '0.3' );
++		expect( run( '1', '.', '.', '5' ).display ).toBe( '1.5' );
++		expect( run( '5', '0', '%' ).display ).toBe( '0.5' );
++	} );
++
++	it( 'signs, deletes and clears', () => {
++		expect( run( '5', '+', 'negate', '3', '=' ).display ).toBe( '2' );
++		expect( run( '4', '2', 'negate' ).display ).toBe( '-42' );
++		expect( run( '4', '2', 'back' ).display ).toBe( '4' );
++		expect( run( '7', 'negate', 'back' ).display ).toBe( '0' );
++		expect( run( '9', '+', '1', 'clear' ) ).toEqual( INITIAL );
++	} );
++
++	it( 'shows an error on division by zero until a new number', () => {
++		const failed = run( '6', '/', '0', '=' );
++		expect( failed.error ).toBe( true );
++		expect( press( failed, '+' ) ).toBe( failed );
++		expect( press( failed, '4' ) ).toMatchObject( { display: '4', error: false } );
++	} );
++} );
++
++describe( 'keyboard', () => {
++	const ev = ( key: string, mods: Partial< KeyboardEvent > = {} ) =>
++		( { key, ctrlKey: false, metaKey: false, altKey: false, ...mods } ) as KeyboardEvent;
++
++	it( 'maps keys onto presses and leaves shortcuts alone', () => {
++		expect( keyFor( ev( '7' ) ) ).toBe( '7' );
++		expect( keyFor( ev( 'Enter' ) ) ).toBe( '=' );
++		expect( keyFor( ev( ',' ) ) ).toBe( '.' );
++		expect( keyFor( ev( 'Escape' ) ) ).toBe( 'clear' );
++		expect( keyFor( ev( 'a' ) ) ).toBeNull();
++		// Cmd+C must still copy, not clear.
++		expect( keyFor( ev( 'c', { metaKey: true } ) ) ).toBeNull();
++		expect( keyFor( ev( '1', { ctrlKey: true } ) ) ).toBeNull();
++	} );
++} );
++
++describe( 'app', () => {
++	it( 'renders the readout and a keypad wired to the local press action', () => {
++		const root = document.createElement( 'div' );
++		document.body.appendChild( root );
++		app.render( mockViewContext( { state: run( '1', '2', '+' ), data: {}, root } ) );
++
++		expect( root.querySelector( '.os-calc__display' )?.getAttribute( 'value' ) ).toBe( '12' );
++		expect( root.querySelector( '.os-calc__expression' )?.getAttribute( 'value' ) ).toBe( '12 +' );
++		const keys = [ ...root.querySelectorAll( '.os-calc__key' ) ];
++		expect( keys ).toHaveLength( 19 );
++		expect( keys.every( ( k ) => k.getAttribute( 'os-action' ) === 'press' ) ).toBe( true );
++		expect( app.hasLocal( 'press' ) ).toBe( true );
++		expect( app.runLocal( 'press', run( '1', '2', '+' ), { key: '3' }, {} ).display ).toBe( '3' );
++	} );
++} );
+diff --git c/docs/app-framework.md w/docs/app-framework.md
+index 2a5f5245..e4481bbd 100644
+--- c/docs/app-framework.md
++++ w/docs/app-framework.md
+@@ -537,0 +538 @@ apps/plugins/, apps/comments/   the Plugins window (installed / browse / feature
++apps/calculator/                calculator.os.php + calculator.os.ts + calculator.css — the smallest client view: a state schema, no data(), one local action

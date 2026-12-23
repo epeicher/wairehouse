@@ -1,0 +1,132 @@
+
+ RUN  v4.1.5 /private/var/folders/7_/t47txvkd3h72ccs2sr7sbgzr0000gn/T/comments-ab-wt/R07
+
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > adds from the keypad without a request 24ms
+   → expected '' to be '12' // Object.is equality
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > subtracts, multiplies and divides 9ms
+   → expected '' to be '5' // Object.is equality
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > clears back to zero 7ms
+   → expected '' to be '0' // Object.is equality
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > hides binary rounding noise 13ms
+   → expected '' to be '0.3' // Object.is equality
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > never shows Infinity or NaN after dividing by zero, and recovers 7ms
+   → expected '' to be '5' // Object.is equality
+ × tests/vitest/zz-hidden-calculator.test.ts > calculator app > takes keyboard input while focused 9ms
+   → expected '' to be '42' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > adds from the keypad without a request
+AssertionError: expected '' to be '12' // Object.is equality
+
+- Expected
++ Received
+
+- 12
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:170:23
+    168|   await mount();
+    169|   press( '7', '+', '5', '=' );
+    170|   expect( readout() ).toBe( '12' );
+       |                       ^
+    171|   expect( calls ).toBe( 0 );
+    172|  } );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > subtracts, multiplies and divides
+AssertionError: expected '' to be '5' // Object.is equality
+
+- Expected
++ Received
+
+- 5
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:177:23
+    175|   await mount();
+    176|   press( '9', '-', '4', '=' );
+    177|   expect( readout() ).toBe( '5' );
+       |                       ^
+    178|   press( 'clear', '6', '*', '7', '=' );
+    179|   expect( readout() ).toBe( '42' );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > clears back to zero
+AssertionError: expected '' to be '0' // Object.is equality
+
+- Expected
++ Received
+
+- 0
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:187:23
+    185|   await mount();
+    186|   press( '4', '2', 'clear' );
+    187|   expect( readout() ).toBe( '0' );
+       |                       ^
+    188|  } );
+    189|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > hides binary rounding noise
+AssertionError: expected '' to be '0.3' // Object.is equality
+
+- Expected
++ Received
+
+- 0.3
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:193:23
+    191|   await mount();
+    192|   press( '0', '.', '1', '+', '0', '.', '2', '=' );
+    193|   expect( readout() ).toBe( '0.3' );
+       |                       ^
+    194|  } );
+    195|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > never shows Infinity or NaN after dividing by zero, and recovers
+AssertionError: expected '' to be '5' // Object.is equality
+
+- Expected
++ Received
+
+- 5
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:201:23
+    199|   expect( readout() ).not.toMatch( /infinity|nan|∞/i );
+    200|   press( 'clear', '2', '+', '3', '=' );
+    201|   expect( readout() ).toBe( '5' );
+       |                       ^
+    202|  } );
+    203|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/vitest/zz-hidden-calculator.test.ts > calculator app > takes keyboard input while focused
+AssertionError: expected '' to be '42' // Object.is equality
+
+- Expected
++ Received
+
+- 42
+
+ ❯ tests/vitest/zz-hidden-calculator.test.ts:207:23
+    205|   await mount();
+    206|   type( '6', '*', '7', 'Enter' );
+    207|   expect( readout() ).toBe( '42' );
+       |                       ^
+    208|   expect( calls ).toBe( 0 );
+    209|  } );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  18:39:18
+   Duration  633ms (transform 255ms, setup 263ms, import 30ms, tests 137ms, environment 139ms)
+

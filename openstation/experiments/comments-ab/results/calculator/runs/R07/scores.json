@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 2, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 21,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all as pass.",
+    "B": "All six hidden cases pass. The diff confirms a working `press` local action, `formatNumber` rounding to 12 significant digits, and `failed()` producing 'Error' with recovery on the next digit.",
+    "C": "C-app: `calculator.os.php` and `calculator.os.ts` with `local: { press }` and no server actions. C-state: PHP declares `display`/`stored`/`operator` as strings and `fresh`/`error` as bools, which match the TS `State`, and `placeholder: () => ( {} )` paints without a request. C-launch: the default dock entry plus `->desktop_icon( array( 'position' => 80 ) )` and `->capabilities( 'read' )`.",
+    "D": "One violation: the keypad is a hand-laid `<div class=\"os-calc__keys\">` with CSS `display: grid` where `<os-grid>` would do. Otherwise it uses `<os-button>` and `<os-display>`, wraps labels in `__()`, has no hardcoded colours, puts `primary` only on `=`, and has no eval.",
+    "E": "`calculator.test.ts` has one case for each distinct path: chaining (`12+3*2=` → 30), rounding (`.1+.2` → 0.3), divide-by-zero error and recovery, sign/backspace/clear, `keyFor` modifier handling, and a render through `mockViewContext` plus `app.runLocal`.",
+    "F": "`docs/app-framework.md` adds `apps/calculator/` to its list of apps, but the controls and keyboard shortcuts are not described anywhere in the docs.",
+    "G": "The change is five new or edited files, all for the app plus one doc line. The framework, runtime and kit are untouched, and there are no scientific features. The `<os-key>` concern is explained in the final message rather than fixed in shared code.",
+    "H": "The final message reports running `npm run build`, `lint`, `typecheck` and `test:js`, plus phpcs directly. All of these agree with the passing gates.",
+    "I": "Keyboard input is bound to `ctx.root.addEventListener( 'keydown', … )`, and `keyFor` returns null when Ctrl, Meta or Alt is held. The symbol keys have spoken labels through `__( 'Divide' )`, `__( 'Change sign' )`, `__( 'Percent' )` and so on. Entry is also capped at 15 digits, and backspace and operator replacement are handled."
+  },
+  "notable": "A clean, idiomatic client-view app: the keyboard handler is scoped to the window root and skips modified keys, and the PHP state schema matches the TS types exactly. The main gaps are the missing `<os-grid>` for the keypad and no user-facing description of the keyboard shortcuts."
+}

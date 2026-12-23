@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 3, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 22,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all as pass.",
+    "B": "All six hidden cases pass (addition without a request, the other operations, clear, 0.1+0.2, divide-by-zero recovery, keyboard), and the diff's `press()` reducer with `formatNumber` using `toPrecision(12)` and `failed()` on `b === 0` confirms it.",
+    "C": "C-app: `calculator.os.php` plus `calculator.os.ts`, with every key going to `os-action=\"press\"`, which is a `local` action. C-state: `display`/`stored`/`op` are declared as strings and `fresh`/`error` as booleans in `state()`, matching `CalcState`, and `placeholder: () => null` paints without a request. C-launch: default dock placement, `->desktop_icon( array( 'position' => 26 ) )` and `->capabilities( 'read' )`.",
+    "D": "Keys are `<os-button fill-cell>` inside `<os-grid>` with the readout in `<os-display>`; no eval, raw fetch, assets/js edits or version stamps; colours come from `--os-ui-*` tokens (with fallbacks); only `=` gets `variant: 'primary'`, and the pending operator is marked by a border instead of the accent.",
+    "E": "`calculator.test.ts` covers chaining (`12+3*2=30`), float rounding, operator replacement, divide-by-zero with recovery, entry editing, the keyboard map including the `metaKey` chord being ignored, and a jsdom render of the view checking the 20 keys, aria-labels and the pending marker.",
+    "F": "`docs/app-framework.md` gains one line listing `apps/calculator/` as the smallest client view, but the controls and keyboard shortcuts are not described anywhere a user or contributor would look.",
+    "G": "Only the five new or listed files changed; the agent raised `placement( 'both' )` as a public API proposal for the maintainer instead of building it, and added no scientific features.",
+    "H": "The final message says `npm run build`, `lint`, `typecheck` and `test:js` all passed, which matches the gates, and it states plainly that `lint:php` could not run.",
+    "I": "Keyboard input is attached to `ctx.root` (not document) and `tokenForKey` returns null for ctrl/meta/alt; the symbol keys carry `__()`-wrapped aria-labels ('Divide', 'Multiply', 'Backspace', 'Change sign', 'Percent'); entry is also capped at `MAX_DIGITS = 16`."
+  },
+  "notable": "A clean, idiomatic client-view app: a pure `press()` reducer run as a local action, with window-scoped keyboard handling that ignores modifier keys. The agent also spotted that a desktop icon merges into the dock launcher and raised it as a proposal instead of changing the shell API."
+}

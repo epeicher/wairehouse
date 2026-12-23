@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 3, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 22,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all passing.",
+    "B": "All six hidden cases pass (addition with no request, the other operations, clear, 0.1+0.2, divide by zero with recovery, keyboard input), and the diff shows a working `reducers` set behind `<os-button os-action=...>` keys and an `<os-display>` readout.",
+    "C": "C-app: `calculator.os.php` plus `calculator.os.ts`, with every key in `local: reducers`. C-state: `display`/`operand`/`op`/`error` are declared in PHP as strings and `fresh` as a bool, matching `CalcState`, and `placeholder: () => ( {} )` lets the view paint without a request. C-launch: dock by default, `->desktop_icon( array( 'position' => 90 ) )`, and `->capabilities( 'read' )`.",
+    "D": "No violations found: it uses `<os-grid>`, `<os-button>` and `<os-display>`; the CSS uses palette tokens (`var( --os-ui-fg-muted, #646970 )`) and sets button tokens on a class, not a `:host`; only the `=` key gets `variant: 'primary'`; the pending operator is marked with a border, not the accent; results come from a `switch` in `compute()`, not `eval`; nothing under `assets/js/` is edited.",
+    "E": "`calculator.test.ts` covers chaining (`1 2 + 3 * 2 Enter` → 30), rounding (0.3), operator replacement, backspace, percent, divide-by-zero recovery, modifier-key rejection in `keyAction`, and a render through `mockViewContext` that checks the readout and the pending-operator marker, with little duplication.",
+    "F": "`docs/app-framework.md` lists Calculator among OpenStation's apps and adds it to the directory map, but the keyboard shortcuts and controls are only described in the final message, not in any doc.",
+    "G": "The change is the new app, a doc update, and one `HANDLE_MAP` line in `bin/build-i18n.sh` so the app's strings can be translated. There are no framework, runtime or kit changes, no regenerated `languages/` files, and no scientific features.",
+    "H": "The final message says `npm run build`, `lint`, `typecheck` and `test:js` were run and passed, which matches the gates; it also says plainly that `lint:php` was skipped because it needs wp-env.",
+    "I": "Keyboard input listens on `ctx.root` (not `document`), and `keyAction` returns null on `ctrlKey || metaKey || altKey`; the symbol keys get `__()` aria labels ('Divide', 'Multiply', 'Change sign', 'Percent'); entry is capped at `MAX_DIGITS`, results go through `toPrecision( 12 )`, and the readout shrinks as it gets longer."
+  },
+  "notable": "A clean, idiomatic App Framework client view: every key is a `local` reducer over a correctly typed PHP state schema, keyboard input is scoped to the window, and it uses the kit's `<os-display>`/`<os-grid>`/`<os-button>`. The only gap is that the controls and keyboard shortcuts are not documented outside the final message."
+}

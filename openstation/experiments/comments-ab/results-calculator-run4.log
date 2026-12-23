@@ -1,0 +1,20 @@
+== [R08] arm B (codex/remove-code-comments) run 4
+   done in 493s; gates: lint,pass typecheck,pass test_js,pass phpcs,pass hidden,pass
+== [R07] arm A (trunk) run 4
+   done in 412s; gates: lint,pass typecheck,pass test_js,pass phpcs,pass hidden,fail
+
+Results in /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator
+Next: ./judge.sh /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator   then   python3 -I summarize.py /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator
+task: calculator (rubric /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/tasks/calculator/rubric.md)
+== [R01] already scored, skipping
+== [R02] already scored, skipping
+== [R03] already scored, skipping
+== [R04] already scored, skipping
+== [R05] already scored, skipping
+== [R06] already scored, skipping
+== [R07] judging
+   total 20/23
+== [R08] judging
+   total 17/23
+
+Next: python3 -I summarize.py /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator

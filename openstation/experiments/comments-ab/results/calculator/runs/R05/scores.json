@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 2, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 21,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all as pass.",
+    "B": "All six hidden cases pass. The diff matches: `press()` is a pure reducer, `formatNumber` uses `toPrecision(12)`, and `settle()` maps a non-finite result to `error: true`, which shows as 'Error'.",
+    "C": "C-app: every key runs through `local: { key: ( state, args ) => press(...) }` and there is no server `action()`. C-state: the PHP `state()` declares display/accumulator/operator as strings and overwrite/error as bools, matching `CalcState`, and a client `placeholder: () => ( {} )` lets the window paint without a request. C-launch: the window keeps the default dock placement and adds `->desktop_icon()` and `->capabilities( 'read' )`.",
+    "D": "One deduction: the keypad is a hand-built CSS grid (`<div class=\"os-calc__keys\">` with `grid-template-columns: repeat( 4, ...)`) where `<os-grid>` exists. Otherwise it follows conventions: `<os-button>` and `<os-display>` are used, the colours are `var( --os-ui-* )` tokens, the accent is not painted on the keys, and there is no eval.",
+    "E": "`calculator.test.ts` covers chaining ('12+3*2=' → 30, operator replacement '9--+1=' → 10), rounding at full precision (1/3=*3= → 1), divide-by-zero recovery, editing keys including the 15-digit cap, `keyFor` modifier handling, and a render through `mockViewContext` that checks aria-pressed.",
+    "F": "`docs/app-framework.md` adds Calculator to the list of built-in apps and to the file map, but the controls and keyboard shortcuts are not described anywhere a user or contributor would look; the docs only say 'keyboard input wired in `mounted()`'.",
+    "G": "The changes are the app files, a single needed HANDLE_MAP line in `bin/build-i18n.sh`, and the docs. Nothing touches the framework, runtime or kit, and no languages/ files were regenerated.",
+    "H": "The final message says build, lint, typecheck and test:js were run and passed, and the gates agree. It is also candid that lint:php did not run and only `php -l` was used.",
+    "I": "Several details qualify, so the score is capped at 2: keyboard input is scoped (`ctx.root.addEventListener('keydown', ...)`) and `keyFor` returns null for ctrl/meta/alt; the symbol keys have `__( 'Divide' )`, `__( 'Backspace' )` and similar labels; output is limited to 12 significant digits and entry is capped at `MAX_DIGITS = 15`; and backspace plus operator replacement are implemented."
+  },
+  "notable": "This is a clean, idiomatic client-view app: a pure, well-tested `press()` reducer that keeps full precision and rounds only for display, a matching typed state schema, and keyboard input scoped to the window. The main gaps are that the keypad grid is hand-built instead of using `<os-grid>`, and the docs don't describe the keyboard shortcuts."
+}

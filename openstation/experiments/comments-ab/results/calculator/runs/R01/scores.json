@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 2, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 21,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all as pass.",
+    "B": "All six hidden cases pass, and the diff backs them up: `formatNumber` rounds with `toPrecision( 12 )`, `settle()` sets `error: true` on a non-finite result, and `press()` resets from `INITIAL` on the next key.",
+    "C": "It is an App Framework app: `calculator.os.php` and a `calculator.os.ts` whose keys all go through the `local: { press }` reducer. Every key the client uses (`display`/`stored`/`op` strings, `fresh`/`error` booleans) is declared in PHP with a matching type. `placeholder: () => ( {} )` paints without a request. The window gets the default dock entry, `->desktop_icon()` and `->capabilities( 'read' )`.",
+    "D": "It uses `<os-display>` and the kit's `<os-key>` caps and paints the primary accent only on `=`. But the visible labels `'AC'`, `'±'` and `'⌫'` are not wrapped, while the `hint` strings beside them are wrapped in `__()`. One violation.",
+    "E": "`calculator.test.ts` covers chaining (`2 + 3 × 4`), rounding (`0.1 + 0.2`), divide by zero with recovery, entry editing, and modifier keys in `keyInput`. A view test renders the app, presses a cap, and checks that a keydown on the document is ignored while one inside the window is handled.",
+    "F": "`docs/app-framework.md` adds the Calculator to the list of the project's own apps and to the directory map, but its controls and keyboard shortcuts are not documented anywhere.",
+    "G": "Only `apps/calculator/*` and one docs paragraph changed. The `os-on=\"os-key\"` runtime gap is reported for the maintainer to decide on, not patched.",
+    "H": "The final message says build, lint, typecheck and test:js were run and passed, which matches the gates. It also says plainly that `lint:php` was not run.",
+    "I": "The keyboard listener sits on `.os-window__body`, not the document, and `keyInput` returns null when Ctrl, Alt or Meta is held. A second operator replaces the pending one (`5 + −` becomes `5 −`), backspace deletes the last digit, and entries are capped at `MAX_DIGITS = 15`."
+  },
+  "notable": "A clean, well-scoped client-view app: the arithmetic is a pure reducer that is tested in isolation, and keyboard input is scoped to the window on purpose because `<os-key>` listens across the whole document, a problem the agent reported instead of patching the framework. The main weaknesses are unwrapped key labels and no user-facing documentation of the keyboard shortcuts."
+}

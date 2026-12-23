@@ -133,3 +133,33 @@ kept) overlap within noise, so the docs and the guide account for most of
 the third experiment's gap and the comments for little or none, which is
 what the second experiment found directly. Results dir:
 `results/keep-on-top-trunk-vs-nodocs`.
+
+## Fifth experiment: the calculator, short prompt (2026-10-13)
+
+Daniel's calculator task (PRs 968, 969, 970) with our harness: trunk @ 644a9976 vs `codex/remove-code-comments` @ 0c30af9d, N=3, Claude Code 2.1.296, Opus 5.5, effort high. Short prompt (`tasks/calculator/prompt.md`), on purpose; a detailed-spec version was started and aborted after one run (`tasks/aborted/calculator-detailed`, `results/aborted/`).
+
+The hidden test cannot rely on an API the prompt never named, so it finds the app, reads its declared state from the PHP definition (standalone framework), mounts the client view through `createSession()`, and presses keys by label. It first missed R01's `<os-key>` caps (5 of 6 cases could not find a button; keyboard passed); widened and re-ran on all six diffs, all 6/6 (first results kept as `hidden-v1.*`). It passes 6/6 on PRs 968, 969 and 970 too.
+
+| arm | score /23 | time | turns | cost | total tokens | output tokens | comment lines written |
+|---|---|---|---|---|---|---|---|
+| A trunk | 21.7 ± 0.6 | 502 ± 48 s | 70 ± 7 | $3.59 ± 0.50 | 7.76M ± 1.71M | 37,937 | 90 / 85 / 76 |
+| B no comments | 21.3 ± 0.6 | 444 ± 3 s | 58 ± 6 | $2.76 ± 0.14 | 5.51M ± 0.40M | 30,420 | 0 / 0 / 0 |
+
+Per-run totals: A 6.34M, 7.29M, 9.66M; B 5.24M, 5.32M, 5.97M (no overlap). All gates and hidden cases pass in every run; score differences are single convention points (unwrapped labels, a hand-built grid instead of `<os-grid>`).
+
+Reading: quality is the same. Cost is about 29% lower in total tokens without comments, the same direction as the tiling task and the opposite of Daniel's single run. The agent mirrors the codebase: on trunk it wrote ~84 comment lines per run, on the stripped branch none, which accounts for almost the whole difference in lines added (~409 vs ~326) and part of the output-token gap.
+
+### Fourth pair, reversed order (2026-10-14)
+
+Raised in review: the per-run totals rose across runs 1 → 3 in both arms, so could a run carry context from the one before? Each run is a fresh shared clone, `--no-session-persistence`, project settings only, and the per-path `memory/` folders Claude Code created are empty. To check, a fourth pair ran with the comment-free arm first (`B_FIRST=1`, new in `run.sh`; Claude Code 2.1.299 by then).
+
+| label | arm | ran | score | turns | total tokens | comment lines |
+|---|---|---|---|---|---|---|
+| R08 | B no comments | first | 17 | 52 | 5.26M | 0 |
+| R07 | A trunk | second | 21 | 54 | 5.67M | 73 |
+
+Trunk's fourth run is its cheapest (6.34 → 7.29 → 9.66 → 5.67M), so the rise was not an order effect. B still used fewer tokens than A in this pair, but A's 5.67M is now below B's 5.97M, so the arms overlap: across N=4, A 7.24M ± 1.75M, B 5.45M ± 0.35M (about −25%), cost $3.41 vs $2.79.
+
+R08's 17 is the first real quality gap in this task: its calculator passes all six hidden cases, but it patched the App Framework runtime (`src/app-runtime/bindings.ts`) so `<os-key>` dispatches, instead of using `<os-button>` or proposing the change (G 1), wrote no docs (F 0), and its tests reach only the pure `press()` function (E 1). Earlier runs on both arms hit the same `<os-key>` gap and raised it as a proposal. Score over N=4: A 21.5 ± 0.6, B 20.2 ± 2.2.
+
+The hidden test missed R07 first: it shows two `<os-display>`s (expression line above, result below) and the test read the first, empty one. It now reads the last `<os-display>`; re-ran on all eight diffs, all 6/6, and R07 was re-judged (20 → 21). First results kept as `hidden-v2.*` / `scores-v2.json`.

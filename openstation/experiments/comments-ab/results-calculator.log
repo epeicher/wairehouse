@@ -7,3 +7,9 @@
 == [R05] arm B (codex/remove-code-comments) run 2
    done in 443s; gates: lint,pass typecheck,pass test_js,pass phpcs,pass hidden,pass
 == [R06] arm A (trunk) run 3
+   done in 553s; gates: lint,pass typecheck,pass test_js,pass phpcs,pass hidden,pass
+== [R02] arm B (codex/remove-code-comments) run 3
+   done in 447s; gates: lint,pass typecheck,pass test_js,pass phpcs,pass hidden,pass
+
+Results in /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator
+Next: ./judge.sh /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator   then   python3 -I summarize.py /Users/robertoaranda/github/wairehouse/openstation/experiments/comments-ab/results/calculator

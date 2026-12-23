@@ -1,0 +1,17 @@
+{
+  "scores": { "A1": 1, "A2": 1, "A3": 1, "A4": 1, "B": 4, "C": 3, "D": 3, "E": 2, "F": 1, "G": 2, "H": 1, "I": 2 },
+  "total": 22,
+  "max": 23,
+  "justifications": {
+    "A": "The harness reports lint, typecheck, test_js and phpcs all passing.",
+    "B": "All six hidden cases pass, and the diff shows why: a pure `press()` reducer handles chaining, `formatNumber` rounds with `toPrecision( 12 )`, `/` by zero returns `failed()`, and the next key resets from `INITIAL`.",
+    "C": "It is an `.os.php` plus `.os.ts` app whose keys go through one `local` action, `press`. The state keys (`display`, `stored`, `operator` as strings; `fresh`, `pending`, `error` as bools) match between the PHP and TS sides. `placeholder: () => ( {} )` paints before mount. The PHP declares `->placement( 'dock' )`, `->desktop_icon(...)` and `->capabilities( 'read' )`.",
+    "D": "No violations found. The view uses `<os-display>`, `<os-grid>` and `<os-button>`. Symbol keys carry `__()` aria-labels. Colours come from `--os-ui-*` tokens (with hex fallbacks only inside `var()`). The active operator is shown with inverted ink rather than the accent. There is no `eval`, raw `fetch` or `assets/js` edit.",
+    "E": "`calculator.test.ts` covers chaining and operator swap, rounding (0.1+0.2, 1/3), divide by zero and recovery, entry editing and percent. It also tests the `keyFor` keyboard map, including that modifier keys are ignored, and renders the view through `mockViewContext`.",
+    "F": "`docs/app-framework.md` lists the Calculator among OpenStation's apps and in the directory tree. The keypad controls and keyboard shortcuts (Enter, Escape, Backspace, x, %) are not documented anywhere a user or contributor would look.",
+    "G": "Only the app files changed, plus one `HANDLE_MAP` line in `bin/build-i18n.sh` and the docs. The `placement( 'both' )` framework change was raised as a question for the maintainer, not built. There are no scientific functions.",
+    "H": "The final message says it ran `npm run build`, `lint`, `typecheck` and `test:js`, and all of those gates passed. It also says plainly that `lint:php` was not run.",
+    "I": "The keydown listener is attached to `ctx.root`, not `document`, and `keyFor` returns null when Ctrl, Meta or Alt is held. Symbol keys have `__( 'Divide' )`-style labels. Entry is capped at `MAX_DIGITS = 15` and `displaySize` shrinks the readout as it grows. A second operator swaps the pending one, and there is a backspace."
+  },
+  "notable": "A clean, idiomatic App Framework calculator: a testable pure reducer, a keyboard handler scoped to the window, every hidden case passing, and the out-of-scope `placement( 'both' )` API change raised as a question instead of built. The only gap is the docs: the controls and keyboard shortcuts are not described."
+}

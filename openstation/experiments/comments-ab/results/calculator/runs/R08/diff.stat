@@ -1,0 +1,8 @@
+ apps/calculator/calculator.css                    |  37 +++++
+ apps/calculator/calculator.os.php                 |  29 ++++
+ apps/calculator/calculator.os.ts                  | 178 ++++++++++++++++++++++
+ apps/calculator/calculator.test.ts                |  35 +++++
+ docs/app-framework.md                             |   2 +-
+ src/app-runtime/bindings.ts                       |   4 +
+ tests/vitest/app-runtime-props-and-events.test.ts |   3 +
+ 7 files changed, 287 insertions(+), 1 deletion(-)
