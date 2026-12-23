@@ -45,6 +45,16 @@ When there's no PR template, default to these four sections, each kept focused:
 
 **Right-size it.** Not every PR needs all four sections. A trivial change (a typo, a one-line tweak, a docs or index update) often needs only a sentence or two; don't pad it to fill the structure. Reach for the full four sections when the change has real behavior, a non-obvious rationale, or verification steps a reviewer must follow. This matters most when there's no PR template anchoring the format.
 
+**Visual changes get a before/after.** When a reviewer can see the change (a screen, an email, what an outside service shows), add a two-column table with one screenshot from the default branch and one from this branch. Put it where the template asks for screenshots, otherwise right under **What it does**. Upload the files with `gh pr create --attach ./before.png --attach ./after.png` (`gh pr edit --attach` for an existing PR) and reference them in the body as markdown images; `gh` rewrites each reference to the uploaded URL:
+
+```markdown
+| Before (`trunk`) | After (this branch) |
+|---|---|
+| ![what the before shot shows](./before.png) | ![what the after shot shows](./after.png) |
+```
+
+Name the branch each shot was really taken on. If there are no screenshots yet, take them or ask the user for them; never leave an empty table or describe a screenshot that does not exist. When another skill runs the `gh` command, hand it the `--attach` flags.
+
 Use markdown formatting to highlight important details.
 
 ## Writing Guidelines
