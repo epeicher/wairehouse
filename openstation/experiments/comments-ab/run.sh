@@ -23,6 +23,7 @@
 #         MODEL     passed to `claude --model` when set
 #         EFFORT    passed to `claude --effort` when set
 #         GATE_BUILD=1  also run `npm run build` as a gate (slow)
+#         B_FIRST=1 run arm B before arm A in each pair (checks order effects)
 #         OUT       results dir (default ./results/<task>-<timestamp>)
 set -euo pipefail
 
@@ -43,6 +44,8 @@ MODEL="${MODEL:-}"
 EFFORT="${EFFORT:-}"
 GATE_BUILD="${GATE_BUILD:-0}"
 OUT="${OUT:-$HERE/results/$TASK-$(date +%Y%m%d-%H%M%S)}"
+# Absolute, because run_one cds into each clone before writing to it.
+mkdir -p "$OUT" && OUT="$(cd "$OUT" && pwd)"
 WT_ROOT="${WT_ROOT:-${TMPDIR:-/tmp}/comments-ab-wt}"
 PROMPT="$(cat "$TASK_DIR/prompt.md")"
 HIDDEN_TEST="$TASK_DIR/hidden.test.ts"
@@ -180,8 +183,13 @@ run_one() {
 # Alternate arms so time-of-day and rate-limit effects spread evenly.
 i=0
 for run in $(seq "$FIRST_RUN" "$LAST_RUN"); do
-	run_one A "$ARM_A" "$ARM_A_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
-	run_one B "$ARM_B" "$ARM_B_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
+	if [ "${B_FIRST:-0}" = 1 ]; then
+		run_one B "$ARM_B" "$ARM_B_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
+		run_one A "$ARM_A" "$ARM_A_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
+	else
+		run_one A "$ARM_A" "$ARM_A_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
+		run_one B "$ARM_B" "$ARM_B_SHA" "$run" "${LABELS[$i]}"; i=$(( i + 1 ))
+	fi
 done
 
 echo

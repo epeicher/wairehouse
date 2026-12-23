@@ -7,6 +7,7 @@ import type { AppConfig } from '../../src/app-runtime/types';
 import '../../src/ui/components/os-button/os-button';
 import '../../src/ui/components/os-grid/os-grid';
 import '../../src/ui/components/os-display/os-display';
+import '../../src/ui/components/os-key/os-key';
 
 // Behavioural check for the Calculator task. The prompt fixed no API, so this
 // finds the app the way a user would: an App Framework app whose definition
@@ -119,7 +120,7 @@ describe( 'calculator app', () => {
 		calls = 0;
 	};
 
-	const buttons = () => [ ...root.querySelectorAll< HTMLElement >( 'os-button, button, [role="button"]' ) ];
+	const buttons = () => [ ...root.querySelectorAll< HTMLElement >( 'os-button, os-key, button, [role="button"]' ) ];
 	const names = ( b: HTMLElement ) =>
 		[ b.textContent, b.getAttribute( 'aria-label' ), b.getAttribute( 'label' ), b.getAttribute( 'title' ) ]
 			.filter( Boolean )
@@ -130,13 +131,16 @@ describe( 'calculator app', () => {
 			const wanted = LABELS[ key ] ?? [ key ];
 			const button = buttons().find( ( b ) => names( b ).some( ( n ) => wanted.includes( n ) ) );
 			expect( button, `a keypad button for "${ key }"` ).toBeTruthy();
-			button!.click();
+			// A kit key cap binds its click on the <button> in its shadow root.
+			( button!.shadowRoot?.querySelector< HTMLElement >( 'button' ) ?? button! ).click();
 		}
 	};
 
 	const readout = (): string => {
+		// The last display is the result: a view may put an expression line above it.
+		const displays = root.querySelectorAll< HTMLElement & { value?: string } >( 'os-display' );
 		const el =
-			root.querySelector< HTMLElement & { value?: string } >( 'os-display' ) ??
+			displays[ displays.length - 1 ] ??
 			root.querySelector< HTMLElement & { value?: string } >( 'output' ) ??
 			root.querySelector< HTMLElement & { value?: string } >( '[aria-live], [role="status"]' );
 		expect( el, 'a readout' ).toBeTruthy();
