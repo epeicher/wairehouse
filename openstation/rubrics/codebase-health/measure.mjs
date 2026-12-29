@@ -65,7 +65,8 @@ async function install() {
 	const vitest = JSON.parse( read( 'package-lock.json' ) ).packages[ 'node_modules/vitest' ].version;
 	const npm = async () => {
 		await run( 'npm', [ 'ci', '--no-audit', '--no-fund' ] );
-		await run( 'npm', [ 'install', '--no-save', '--no-audit', '--no-fund', `@vitest/coverage-v8@${ vitest }`, ...TOOLS ] );
+		// --force, because a tool may not accept the TypeScript version of the project yet. Both keep the one they need.
+		await run( 'npm', [ 'install', '--no-save', '--force', '--no-audit', '--no-fund', `@vitest/coverage-v8@${ vitest }`, ...TOOLS ] );
 	};
 	await Promise.all( [ npm(), run( 'composer', [ 'install', '-q' ] ) ] );
 }
