@@ -223,8 +223,8 @@ Measure both with the same version of the script, because a rule that changed in
 - **Feature folders** (2.4) are the names right under `src/`, `includes/` and `apps/`. The same name in two of them is one feature.
 - **Copied lines** (3.1) come in blocks of at least 10 lines and 70 tokens.
 - **Used code** (3.2) includes an export that only its own file uses, and a PHP function that any file names, docs and tests included. PHP methods are not counted.
-- **Hand-written files** (3.4 and 4.1) are the TypeScript, JavaScript, PHP, CSS, shell and Python files of the whole repository. Type declarations, vendored code, `docs/`, `extensions/` and `.claude/` do not count. A file is checked (4.1) if `npm run lint`, PHPCS or `npm run typecheck` reads it.
-- **Declared types** (4.2) leave out PHP types that only a docblock mentions, because nothing checks them. If a static analyser such as PHPStan starts checking them in CI, count them. Constructors need no return type.
+- **Hand-written files** (3.4 and 4.1) are the TypeScript, JavaScript, PHP, CSS, shell and Python files of the whole repository. Type declarations, vendored code, `docs/`, `extensions/` and `.claude/` do not count. A file is checked (4.1) if `npm run lint`, `npm run lint:php`, `npm run lint:scripts` or `npm run typecheck` reads it.
+- **Declared types** (4.2) include PHP types that only a docblock mentions if CI runs a static analyser that checks them, such as PHPStan. Without one they do not count, because nothing checks them. Constructors need no return type.
 - **Doing nothing** (4.4) means an empty body, or one that only returns `undefined`. A comment counts if it is inside the braces or on the same line. JavaScript inside PHP files counts too.
 - **Permission checks** (5.4) are the `permission_callback` functions of this plugin. Routes that are open on purpose (`__return_true`) do not count.
 - **CI runs** (6.3 and 6.4) are runs of `ci.yml`.

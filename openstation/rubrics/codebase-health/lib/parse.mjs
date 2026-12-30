@@ -1,7 +1,7 @@
 /** Reads the facts that several criteria need out of TypeScript, JavaScript and PHP files. */
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { folders, lineAt, read } from './workspace.mjs';
+import { captures, folders, lineAt, read } from './workspace.mjs';
 
 const parsed = new Map();
 let ts;
@@ -76,18 +76,24 @@ export function phpCatches( file ) {
 		.map( ( match ) => ( { line: lineAt( text, match.index ), silent: Boolean( match[ 1 ] ) } ) );
 }
 
-/** Lists the named functions of a PHP file and whether every parameter and the return value have a type. */
-export function phpSignatures( file ) {
+/**
+ * Lists the named functions of a PHP file and whether every parameter and the return value have a type.
+ * With `docblocks`, a type that only the docblock right above the function gives counts too, and so do the inherited ones.
+ */
+export function phpSignatures( file, docblocks ) {
 	const text = read( file );
 	const start = /^[ \t]*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(/gm;
 	return [ ...text.matchAll( start ) ].map( ( match ) => {
 		const { parameters, end } = splitParameters( text, match.index + match[ 0 ].length );
-		const hasReturnType = /^\s*:/.test( text.slice( end, end + 50 ) ) || /^__(con|de)struct$/.test( match[ 1 ] );
+		const docs = docblocks ? text.slice( 0, match.index ).match( /\/\*\*((?:(?!\*\/)[^])*)\*\/\s*(?:#\[.*\]\s*)*$/ )?.[ 1 ] ?? '' : '';
+		const documented = captures( docs, /@param\s+[^\s$][^$]*\$(\w+)/g );
+		const untyped = parameters.map( ( one ) => one.match( /^&?(?:\.{3})?\$(\w+)/ )?.[ 1 ] ).filter( Boolean );
+		const hasReturnType = /^\s*:/.test( text.slice( end, end + 50 ) ) || /^__(con|de)struct$/.test( match[ 1 ] ) || /@return\s+[^\s*]/.test( docs );
 		return {
 			file,
 			name: match[ 1 ],
 			line: lineAt( text, match.index + match[ 0 ].indexOf( 'function' ) ),
-			isTyped: hasReturnType && ! parameters.some( ( one ) => /^&?(\.{3})?\$/.test( one ) ),
+			isTyped: /@inheritDoc/i.test( docs ) || ( hasReturnType && untyped.every( ( name ) => documented.includes( name ) ) ),
 		};
 	} );
 }

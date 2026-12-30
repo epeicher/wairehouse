@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseScript, phpCatches, phpSignatures } from './parse.mjs';
 import { BEST, record, recordByLanguage } from './results.mjs';
 import { captures, folders, git, isPhp, read, rows, run, save, source, tool, unique } from './workspace.mjs';
@@ -119,7 +120,8 @@ export async function leftovers() {
 
 /** Asks Knip, with its own configuration plus the entry points that only vite.config.js names. */
 async function unusedScripts() {
-	const config = JSON.parse( read( 'knip.json' ) );
+	const own = path.join( folders.clone, source.tracked.find( ( file ) => /^knip\.(json|config\.js)$/.test( file ) ) );
+	const { default: config } = await import( pathToFileURL( own ), own.endsWith( '.json' ) ? { with: { type: 'json' } } : {} );
 	const entries = unique( captures( read( 'vite.config.js' ), /((?:src|apps)\/[\w/.-]+\.(?:ts|js))/g ) );
 	const file = path.join( folders.clone, 'knip.rubric.json' );
 	fs.writeFileSync( file, JSON.stringify( { ...config, ignoreExportsUsedInFile: true, entry: [ ...config.entry, ...entries ] } ) );
@@ -159,7 +161,8 @@ export async function safetyNets() {
 	record( '4.3', { '': { total: optOuts.length, failing: optOuts.filter( ( line ) => ! hasReason.test( line ) ) } }, BEST );
 
 	const typescript = scripts().filter( ( file ) => file.endsWith( '.ts' ) );
-	const signatures = phpFiles().flatMap( phpSignatures );
+	const docblocks = ciRuns( /\b(phpstan|psalm)\b/ );
+	const signatures = phpFiles().flatMap( ( file ) => phpSignatures( file, docblocks ) );
 	record( '4.2', {
 		JS: { total: typescript.length, failing: typescript.filter( ( file ) => parseScript( file ).isUntyped ) },
 		PHP: { total: signatures.length, failing: signatures.filter( ( one ) => ! one.isTyped )
@@ -170,14 +173,34 @@ export async function safetyNets() {
 	record( '4.1', { '': { total: source.handWritten.length, failing: source.handWritten.filter( ( file ) => ! checked.has( file ) ) } } );
 }
 
-/** Asks ESLint, PHPCS and every type check in `npm run typecheck` which files they read. */
+/** Whether a command that CI runs, directly or through an npm script, matches the pattern. */
+function ciRuns( pattern ) {
+	const commands = JSON.parse( read( 'package.json' ) ).scripts;
+	const ci = read( '.github/workflows/ci.yml' ).replace( /^\s*#.*$/gm, '' );
+	return pattern.test( [ ci, ...captures( ci, /\bnpm run ([\w:-]+)/g ).map( ( name ) => commands[ name ] ) ].join( '\n' ) );
+}
+
+/** Asks ESLint, PHPCS, the linters for scripts and every type check in `npm run typecheck` which files they read. */
 async function checkedFiles() {
-	const typeChecks = captures( JSON.parse( read( 'package.json' ) ).scripts.typecheck, /\btsc\b([^&]*)/g );
-	const [ eslint, phpcs, ...tsc ] = await Promise.all( [
+	const commands = JSON.parse( read( 'package.json' ) ).scripts;
+	const typeChecks = captures( commands.typecheck, /\btsc\b([^&]*)/g );
+	const standards = captures( commands[ 'lint:php' ], /--standard=(\S+)/g );
+	const [ eslint, linted, phpcs, ...tsc ] = await Promise.all( [
 		run( 'npm', [ 'run', '-s', 'lint', '--', '-f', 'json' ], { ok: [ 0, 1 ] } ),
-		run( 'vendor/bin/phpcs', [ '-q', '--report=json' ], { ok: [ 0, 1, 2 ] } ),
+		commands[ 'lint:scripts' ] ? run( 'npm', [ 'run', '-s', 'lint:scripts' ], { env: { PATH: `${ fakeDocker() }:${ process.env.PATH }` } } ) : '',
+		Promise.all( [ [], ...standards.map( ( one ) => [ `--standard=${ one }` ] ) ].map( ( options ) =>
+			run( 'vendor/bin/phpcs', [ '-q', '--report=json', ...options ], { ok: [ 0, 1, 2 ] } ) ) ),
 		...typeChecks.map( ( options ) => run( tool( 'tsc' ), [ ...options.trim().split( /\s+/ ), '--listFilesOnly' ] ) ),
 	] );
-	const files = [ ...JSON.parse( eslint ).map( ( one ) => one.filePath ), ...Object.keys( JSON.parse( phpcs ).files ), ...tsc.flatMap( rows ) ];
+	const files = [ ...JSON.parse( eslint ).map( ( one ) => one.filePath ), ...rows( linted ),
+		...phpcs.flatMap( ( one ) => Object.keys( JSON.parse( one ).files ) ), ...tsc.flatMap( rows ) ];
 	return new Set( files.map( ( file ) => path.relative( folders.clone, path.resolve( folders.clone, file ) ) ) );
+}
+
+/** A folder with a `docker` that only prints its arguments, one per line: the linters that run in a container name the files there. */
+function fakeDocker() {
+	const folder = path.join( folders.clone, 'node_modules/.fake-docker' );
+	fs.mkdirSync( folder, { recursive: true } );
+	fs.writeFileSync( path.join( folder, 'docker' ), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 } );
+	return folder;
 }

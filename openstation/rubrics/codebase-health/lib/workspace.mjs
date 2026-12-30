@@ -41,7 +41,22 @@ function findReason( output ) {
 // Not through npx, which takes some of the tools' options for its own.
 export const tool = ( name ) => path.join( folders.clone, 'node_modules/.bin', name );
 export const git = ( ...args ) => run( 'git', args );
-export const gh = async ( ...args ) => JSON.parse( await run( 'gh', args ) );
+
+/** Asks GitHub. It sometimes answers a long question with a 502 or a 504, and gets it right the next time. */
+export async function gh( ...args ) {
+	const ask = async () => JSON.parse( await run( 'gh', args ) );
+	for ( let left = 3; left; left-- ) {
+		try {
+			return await ask();
+		} catch ( error ) {
+			if ( ! /HTTP 50\d/.test( error.message ) ) {
+				throw error;
+			}
+			await new Promise( ( resolve ) => setTimeout( resolve, 5000 ) );
+		}
+	}
+	return ask();
+}
 
 export const read = ( file ) => fs.readFileSync( path.join( folders.clone, file ), 'utf8' );
 export const rows = ( text ) => text.split( '\n' ).filter( Boolean );

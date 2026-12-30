@@ -50,7 +50,7 @@ function longRules() {
 function listPairs() {
 	const promise = /\b(keep|kept|stay) ([a-z ]* )?in (sync|step|lockstep)|must (match|agree|stay equal|move together)|stay equal on both|mirrors? the (php|server|ts|client)/i;
 	const oneSided = /\bcaps\b|capabilit|match \S*\^|match \$\{/i; // "All caps must match", "must match /^[a-z]+$/".
-	const places = /^(docs|src|apps|includes|assets\/css|bin)\/|^(phpcs\.xml\.dist|vite\.config\.js|\.eslintrc\.cjs)$/;
+	const places = /^(docs|src|apps|includes|assets\/css|bin)\/|^(phpcs\.xml\.dist|vite\.config\.js|\.eslintrc\.cjs|eslint\.config\.mjs)$/;
 	const skipped = /^docs\/(plans|readme-translations|migration)|\.(png|svg|jpg)$/;
 	const files = source.tracked.filter( ( file ) => ( places.test( file ) || source.rules.includes( file ) ) && ! skipped.test( file ) );
 	save( 'by-hand/3.3.txt', files.flatMap( ( file ) => read( file ).split( '\n' ).flatMap( ( line, index ) => {
